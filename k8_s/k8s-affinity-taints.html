@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kubernetes Scheduling: Affinity, Taints &amp; Tolerations</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --code-bg: #090e1a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 45%);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 0.8rem;
+    }
+
+    h1 {
+      font-size: clamp(1.75rem, 3vw, 2.4rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 1.02rem;
+    }
+
+    section {
+      margin-bottom: 2.25rem;
+    }
+
+    h2 {
+      font-size: 1.35rem;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      color: #f8fafc;
+    }
+
+    h2 .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      background: rgba(129, 140, 248, 0.18);
+      color: var(--accent-2);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem 1.35rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 0.45rem;
+      color: #f1f5f9;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.15rem 0.55rem;
+      border-radius: 6px;
+      margin-bottom: 0.6rem;
+    }
+
+    .tag-blue { background: rgba(56, 189, 248, 0.15); color: var(--accent); }
+    .tag-green { background: rgba(52, 211, 153, 0.15); color: var(--green); }
+    .tag-amber { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .tag-rose { background: rgba(251, 113, 133, 0.15); color: var(--rose); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.9rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      font-size: 0.95rem;
+    }
+
+    th {
+      background: rgba(15, 23, 42, 0.75);
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .manifest-block {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 1.25rem;
+      overflow: hidden;
+    }
+
+    .manifest-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 1rem;
+      background: #111827;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .copy-btn {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: rgba(56, 189, 248, 0.26);
+    }
+
+    pre {
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    code {
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      font-size: 0.88em;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 0.12rem 0.38rem;
+      border-radius: 5px;
+      color: #f8fafc;
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+    }
+
+    .callout {
+      margin-top: 1rem;
+      padding: 0.9rem 1.1rem;
+      border-left: 3px solid var(--amber);
+      background: rgba(251, 191, 36, 0.08);
+      border-radius: 0 10px 10px 0;
+      font-size: 0.93rem;
+      color: #fde68a;
+    }
+
+    footer {
+      margin-top: 3rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">Kubernetes Scheduling Guide</span>
+      <h1>Affinity, Taints &amp; Tolerations</h1>
+      <p>Core concepts, comparison with the default Scheduler, YAML manifest examples, and node taint/toleration rules.</p>
+    </header>
+
+    <!-- Section 1: Scheduler vs Affinity -->
+    <section>
+      <h2><span class="num">1</span> Difference Between Scheduler and Affinity</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Concept</th>
+            <th>How It Makes Placement Decisions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Scheduler</strong></td>
+            <td>Decides where to place pods based on <strong>node load and available resources</strong> (such as CPU, memory, and overall cluster capacity).</td>
+          </tr>
+          <tr>
+            <td><strong>Affinity</strong></td>
+            <td>Refers to the ability to <strong>control where pods are scheduled</strong> based on <strong>specific labels and rules</strong> defined for nodes or other pods.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Section 2: Three Types of Affinity -->
+    <section>
+      <h2><span class="num">2</span> Three Types of Affinity</h2>
+      <div class="grid-3">
+        <div class="card">
+          <span class="tag tag-blue">Type 1</span>
+          <h3>Node Affinity</h3>
+          <p>Schedules pods based on <strong>node labels</strong> (for example, placing a pod only on nodes labeled <code>disktype=ssd</code>).</p>
+        </div>
+        <div class="card">
+          <span class="tag tag-green">Type 2</span>
+          <h3>Pod Affinity</h3>
+          <p>Schedules pods based on <strong>relevant pods</strong> already running in a topology domain, keeping matching pods <strong>together</strong>.</p>
+        </div>
+        <div class="card">
+          <span class="tag tag-rose">Type 3</span>
+          <h3>Pod Anti-Affinity</h3>
+          <p>Schedules relevant pods <strong>away from each other</strong> (for example, spreading replicas across different nodes for high availability).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Manifests -->
+    <section>
+      <h2><span class="num">3</span> Kubernetes Manifest Files for All Three</h2>
+
+      <div class="manifest-block">
+        <div class="manifest-header">
+          <span>1. Node Affinity Manifest (node-affinity-pod.yaml)</span>
+          <button class="copy-btn" onclick="copyCode(this)">Copy YAML</button>
+        </div>
+        <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: node-affinity-pod
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: disktype
+                operator: In
+                values:
+                  - ssd
+  containers:
+    - name: nginx
+      image: nginx:latest</code></pre>
+      </div>
+
+      <div class="manifest-block">
+        <div class="manifest-header">
+          <span>2. Pod Affinity Manifest (pod-affinity-pod.yaml)</span>
+          <button class="copy-btn" onclick="copyCode(this)">Copy YAML</button>
+        </div>
+        <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-affinity-pod
+spec:
+  affinity:
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - backend
+          topologyKey: kubernetes.io/hostname
+  containers:
+    - name: web-cache
+      image: redis:alpine</code></pre>
+      </div>
+
+      <div class="manifest-block">
+        <div class="manifest-header">
+          <span>3. Pod Anti-Affinity Manifest (pod-anti-affinity-pod.yaml)</span>
+          <button class="copy-btn" onclick="copyCode(this)">Copy YAML</button>
+        </div>
+        <pre><code>apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-anti-affinity-pod
+  labels:
+    app: web
+spec:
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - web
+          topologyKey: kubernetes.io/hostname
+  containers:
+    - name: web
+      image: nginx:latest</code></pre>
+      </div>
+    </section>
+
+    <!-- Section 4: Taints & Tolerations -->
+    <section>
+      <h2><span class="num">4</span> Taints &amp; Tolerations (Tolerance)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <span class="tag tag-rose">Node Rule</span>
+          <h3>Taint</h3>
+          <p>
+            If a <strong>taint</strong> is set on a node, pods are <strong>not scheduled</strong> onto that node unless they have a matching toleration.
+          </p>
+          <div class="callout">
+            <strong>Master / Control-Plane Note:</strong> By default, Kubernetes will not schedule regular pods on master (control-plane) nodes because they carry a default taint.
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="tag tag-amber">Pod Rule</span>
+          <h3>Toleration (Tolerance)</h3>
+          <p>
+            If you want to schedule a pod onto a node that has a taint, the pod specification requires a matching <strong>toleration</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="manifest-block" style="margin-top: 1.15rem;">
+        <div class="manifest-header">
+          <span>Taint Command &amp; Pod Toleration Manifest Example</span>
+          <button class="copy-btn" onclick="copyCode(this)">Copy YAML</button>
+        </div>
+        <pre><code># 1) Apply a taint to a node:
+# kubectl taint nodes worker-1 env=prod:NoSchedule
+
+# 2) Pod with a matching toleration:
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tolerated-pod
+spec:
+  tolerations:
+    - key: "env"
+      operator: "Equal"
+      value: "prod"
+      effect: "NoSchedule"
+  containers:
+    - name: nginx
+      image: nginx:latest</code></pre>
+      </div>
+    </section>
+
+    <footer>
+      Kubernetes Scheduling Reference &bull; Affinity, Taints &amp; Tolerations
+    </footer>
+  </div>
+
+  <script>
+    function copyCode(button) {
+      const code = button.closest('.manifest-block').querySelector('pre code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        const original = button.textContent;
+        button.textContent = 'Copied!';
+        setTimeout(() => {
+          button.textContent = original;
+        }, 1500);
+      });
+    }
+  </script>
+</body>
+</html>
