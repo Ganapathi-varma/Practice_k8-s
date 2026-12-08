@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes: Affinity, Taints &amp; Tolerations, Jobs</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    padding: 20px;
+  }
+  .slide {
+    width: 1000px;
+    min-height: 640px;
+    margin: 0 auto 40px;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px;
+    padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    border: 1px solid #3a3a52;
+  }
+  h1 {
+    font-size: 38px;
+    color: #89b4fa;
+    margin-bottom: 8px;
+    border-bottom: 3px solid #89b4fa;
+    padding-bottom: 12px;
+  }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 28px; }
+  h2 { font-size: 24px; margin: 22px 0 14px; }
+  .cols { display: flex; gap: 28px; }
+  .card {
+    flex: 1;
+    background: #313244;
+    border-radius: 12px;
+    padding: 24px;
+    border-top: 5px solid;
+  }
+  .c-open  { border-color: #f38ba8; }
+  .c-deny  { border-color: #a6e3a1; }
+  .c-in    { border-color: #89b4fa; }
+  .c-out   { border-color: #fab387; }
+  .c-open h2 { color: #f38ba8; }
+  .c-deny h2 { color: #a6e3a1; }
+  .c-in h2   { color: #89b4fa; }
+  .c-out h2  { color: #fab387; }
+  ul { list-style: none; }
+  li {
+    font-size: 16px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+    padding-left: 26px;
+    position: relative;
+  }
+  li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: #89b4fa;
+    font-weight: bold;
+  }
+  .highlight { color: #f9e2af; font-weight: 600; }
+  .k8s { color: #94e2d5; font-weight: 600; }
+  code {
+    background: #11111b;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 14px;
+    color: #a6e3a1;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 15px;
+  }
+  th, td {
+    border: 1px solid #45475a;
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #45475a; color: #cdd6f4; font-size: 16px; }
+  td:first-child { color: #94e2d5; font-weight: 600; width: 210px; }
+  .footer { margin-top: 24px; font-size: 14px; color: #6c7086; text-align: center; }
+  .keypoint {
+    background: #11111b;
+    border-left: 4px solid #f9e2af;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin-top: 20px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .keypoint.danger { border-left-color: #f38ba8; }
+  pre {
+    background: #11111b;
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-top: 10px;
+    overflow-x: auto;
+    border: 1px solid #313244;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: #cdd6f4;
+    font-size: 13.5px;
+    line-height: 1.6;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+  .yaml-key { color: #89b4fa; }
+  .yaml-val { color: #a6e3a1; }
+  .yaml-cmt { color: #6c7086; font-style: italic; }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 18px 0 6px;
+    font-size: 15px;
+  }
+  .node {
+    background: #313244;
+    border: 2px solid #89b4fa;
+    border-radius: 10px;
+    padding: 12px 20px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .node.blocked { border-color: #f38ba8; color: #f38ba8; }
+  .arrow-ok  { color: #a6e3a1; font-size: 26px; font-weight: bold; }
+  .arrow-no  { color: #f38ba8; font-size: 26px; font-weight: bold; }
+  .tag {
+    display: inline-block; background: #11111b; border: 1px solid #45475a;
+    border-radius: 14px; padding: 2px 12px; font-size: 14px; color: #f9e2af; margin: 2px 4px 2px 0;
+  }
+  ol.steps { list-style: none; counter-reset: s; }
+  ol.steps li { counter-increment: s; padding-left: 44px; }
+  ol.steps li::before {
+    content: counter(s); background: #89b4fa; color: #1e1e2e; font-weight: bold;
+    width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; top: 0; left: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1 -->
+<div class="slide">
+  <h1>Affinity, Taints &amp; Tolerations, Jobs</h1>
+  <p class="subtitle">Where Pods run, and how to run work that finishes</p>
+
+  <ul>
+    <li>The <span class="k8s">scheduler</span> picks a node for every new Pod. These tools let you <span class="highlight">influence that choice</span>.</li>
+    <li><span class="k8s">Jobs</span> run Pods that do a task and then <span class="highlight">finish</span>, unlike Deployments that run forever.</li>
+  </ul>
+
+  <table>
+    <tr><th style="width:230px">Topic</th><th>Idea</th><th style="width:170px">Set on</th></tr>
+    <tr><td>Node affinity</td><td>Pod says: "I want (or prefer) nodes with these labels."</td><td>Pod</td></tr>
+    <tr><td>Pod affinity / anti-affinity</td><td>Pod says: "Put me near (or away from) Pods with these labels."</td><td>Pod</td></tr>
+    <tr><td>Taints</td><td>Node says: "Keep Pods away unless they tolerate this."</td><td>Node</td></tr>
+    <tr><td>Tolerations</td><td>Pod says: "I can accept that taint."</td><td>Pod</td></tr>
+    <tr><td>Job / CronJob</td><td>Run a task to completion, once or on a schedule.</td><td>Workload</td></tr>
+  </table>
+
+  <div class="flow">
+    <div class="node">New Pod</div><span class="arrow-ok">→</span>
+    <div class="node" style="border-color:#f9e2af">Scheduler<br><small>labels · affinity · taints</small></div><span class="arrow-ok">→</span>
+    <div class="node">Chosen node</div>
+  </div>
+  <div class="footer">Kubernetes Concepts · Scheduling &amp; Jobs · 1 / 7</div>
+</div>
+
+<!-- SLIDE 2 -->
+<div class="slide">
+  <h1>Node Affinity</h1>
+  <p class="subtitle">Attract Pods to nodes by node labels (a more flexible nodeSelector)</p>
+
+  <div class="cols">
+    <div class="card c-open">
+      <h2>🔒 Required</h2>
+      <p style="font-size:14px;margin-bottom:8px"><code>requiredDuringSchedulingIgnoredDuringExecution</code></p>
+      <ul><li>A <span class="highlight">hard rule</span>. If no node matches, the Pod stays <code>Pending</code>.</li></ul>
+    </div>
+    <div class="card c-deny">
+      <h2>👍 Preferred</h2>
+      <p style="font-size:14px;margin-bottom:8px"><code>preferredDuringSchedulingIgnoredDuringExecution</code></p>
+      <ul><li>A <span class="highlight">soft rule</span> with a weight (1–100). The scheduler tries, but may place the Pod elsewhere.</li></ul>
+    </div>
+  </div>
+
+<pre><code><span class="yaml-key">spec:</span>
+  <span class="yaml-key">affinity:</span>
+    <span class="yaml-key">nodeAffinity:</span>
+      <span class="yaml-key">requiredDuringSchedulingIgnoredDuringExecution:</span>
+        <span class="yaml-key">nodeSelectorTerms:</span>
+          - <span class="yaml-key">matchExpressions:</span>
+              - { <span class="yaml-key">key:</span> <span class="yaml-val">disktype</span>, <span class="yaml-key">operator:</span> <span class="yaml-val">In</span>, <span class="yaml-key">values:</span> [<span class="yaml-val">ssd</span>] }
+      <span class="yaml-key">preferredDuringSchedulingIgnoredDuringExecution:</span>
+        - <span class="yaml-key">weight:</span> <span class="yaml-val">80</span>
+          <span class="yaml-key">preference:</span>
+            <span class="yaml-key">matchExpressions:</span>
+              - { <span class="yaml-key">key:</span> <span class="yaml-val">zone</span>, <span class="yaml-key">operator:</span> <span class="yaml-val">In</span>, <span class="yaml-key">values:</span> [<span class="yaml-val">zone-a</span>] }</code></pre>
+
+  <table style="margin-top:14px">
+    <tr><th style="width:230px">Operators</th><th>Meaning</th></tr>
+    <tr><td><code>In</code> / <code>NotIn</code></td><td>Label value is (not) in the list.</td></tr>
+    <tr><td><code>Exists</code> / <code>DoesNotExist</code></td><td>Label key is (not) present.</td></tr>
+    <tr><td><code>Gt</code> / <code>Lt</code></td><td>Numeric greater / less than.</td></tr>
+  </table>
+  <div class="keypoint">
+    "IgnoredDuringExecution" means: if the node's labels change <span class="highlight">after</span> the Pod is running, the Pod is <span class="highlight">not</span> moved.
+    Label a node with <code>kubectl label nodes node1 disktype=ssd</code>.
+  </div>
+  <div class="footer">Kubernetes Concepts · Scheduling &amp; Jobs · 2 / 7</div>
+</div>
+
+<!-- SLIDE 3 -->
+<div class="slide">
+  <h1>Pod Affinity &amp; Anti-Affinity</h1>
+  <p class="subtitle">Place a Pod near (or away from) other Pods</p>
+
+  <div class="cols">
+    <div class="card c-in">
+      <h2>🤝 Pod affinity</h2>
+      <ul>
+        <li>Run <span class="highlight">together</span> with matching Pods.</li>
+        <li>Example: put a web Pod on the same node as its <code>cache</code> Pod for low latency.</li>
+      </ul>
+    </div>
+    <div class="card c-out">
+      <h2>↔️ Pod anti-affinity</h2>
+      <ul>
+        <li>Run <span class="highlight">apart</span> from matching Pods.</li>
+        <li>Example: spread replicas over different nodes, so one node failure doesn't take down all of them.</li>
+      </ul>
+    </div>
+  </div>
+
+<pre><code><span class="yaml-cmt"># Spread the replicas of app=web: no two on the same node</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">affinity:</span>
+    <span class="yaml-key">podAntiAffinity:</span>
+      <span class="yaml-key">requiredDuringSchedulingIgnoredDuringExecution:</span>
+        - <span class="yaml-key">labelSelector:</span>
+            <span class="yaml-key">matchLabels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span> }
+          <span class="yaml-key">topologyKey:</span> <span class="yaml-val">kubernetes.io/hostname</span>   <span class="yaml-cmt"># "apart" = on different nodes</span></code></pre>
+
+  <table style="margin-top:14px">
+    <tr><th style="width:230px"><code>topologyKey</code></th><th>"Same place" means…</th></tr>
+    <tr><td><code>kubernetes.io/hostname</code></td><td>the same node</td></tr>
+    <tr><td><code>topology.kubernetes.io/zone</code></td><td>the same availability zone</td></tr>
+  </table>
+  <div class="keypoint">
+    A <span class="highlight">required</span> anti-affinity with more replicas than nodes leaves the extra Pods <code>Pending</code>.
+    Use <span class="highlight">preferred</span> if you only want spreading when possible.
+  </div>
+  <div class="footer">Kubernetes Concepts · Scheduling &amp; Jobs · 3 / 7</div>
+</div>
+
+<!-- SLIDE 4 -->
+<div class="slide">
+  <h1>Taints &amp; Tolerations</h1>
+  <p class="subtitle">Nodes repel Pods with taints; Pods opt in with tolerations</p>
+
+  <div class="flow">
+    <div class="node" style="border-color:#f38ba8">Node with taint<br><small>gpu=true:NoSchedule</small></div>
+    <span class="arrow-no">✕</span><div class="node">Normal Pod</div>
+    <span style="width:24px"></span>
+    <div class="node" style="border-color:#f38ba8">Node with taint<br><small>gpu=true:NoSchedule</small></div>
+    <span class="arrow-ok">←</span><div class="node" style="border-color:#a6e3a1">Pod with toleration</div>
+  </div>
+
+  <table>
+    <tr><th style="width:230px">Taint effect</th><th>What happens to Pods without a toleration</th></tr>
+    <tr><td><code>NoSchedule</code></td><td>New Pods are <span class="highlight">not scheduled</span> on the node. Running Pods stay.</td></tr>
+    <tr><td><code>PreferNoSchedule</code></td><td>The scheduler <span class="highlight">tries to avoid</span> the node, but may still use it.</td></tr>
+    <tr><td><code>NoExecute</code></td><td>New Pods are refused and running Pods are <span class="highlight">evicted</span> (unless they tolerate it).</td></tr>
+  </table>
+
+<pre><code>kubectl taint nodes node1 gpu=true:NoSchedule      <span class="yaml-cmt"># add a taint</span>
+kubectl taint nodes node1 gpu=true:NoSchedule-     <span class="yaml-cmt"># remove it (note the minus)</span>
+
+<span class="yaml-cmt"># Pod that tolerates it</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">tolerations:</span>
+    - { <span class="yaml-key">key:</span> <span class="yaml-val">"gpu"</span>, <span class="yaml-key">operator:</span> <span class="yaml-val">"Equal"</span>, <span class="yaml-key">value:</span> <span class="yaml-val">"true"</span>, <span class="yaml-key">effect:</span> <span class="yaml-val">"NoSchedule"</span> }</code></pre>
+
+  <div class="keypoint">
+    A toleration only <span class="highlight">allows</span> a Pod onto a tainted node; it does not <span class="highlight">attract</span> it there.
+    For dedicated nodes use <span class="highlight">taint + toleration + node affinity (or nodeSelector)</span> together.
+    Control-plane nodes are tainted by default, which is why a <span class="k8s">DaemonSet</span> needs a toleration to run there.
+  </div>
+  <div class="footer">Kubernetes Concepts · Scheduling &amp; Jobs · 4 / 7</div>
+</div>
+
+<!-- SLIDE 5 -->
+<div class="slide">
+  <h1>Affinity vs Taints &amp; Tolerations</h1>
+  <p class="subtitle">Attract vs repel: who decides, and what it does</p>
+
+  <table>
+    <tr><th style="width:170px">Aspect</th><th style="color:#a6e3a1">Affinity</th><th style="color:#f38ba8">Taints &amp; tolerations</th></tr>
+    <tr><td>Direction</td><td><span class="highlight">Attracts</span> Pods to nodes / Pods</td><td><span class="highlight">Repels</span> Pods from nodes</td></tr>
+    <tr><td>Defined on</td><td>The Pod</td><td>Taint on the node, toleration on the Pod</td></tr>
+    <tr><td>Who is in control</td><td>The Pod chooses where it wants to go</td><td>The node decides who may come</td></tr>
+    <tr><td>Hard / soft</td><td>Required or preferred</td><td><code>NoSchedule</code> / <code>PreferNoSchedule</code> / <code>NoExecute</code></td></tr>
+    <tr><td>Evicts running Pods?</td><td>No</td><td>Only with <code>NoExecute</code></td></tr>
+    <tr><td>Typical use</td><td>SSD nodes, same zone, spread replicas</td><td>Dedicated or special nodes (GPU), control-plane, node maintenance</td></tr>
+  </table>
+
+  <h2 style="color:#f9e2af">Example: dedicated GPU nodes</h2>
+  <ul>
+    <li><span class="highlight">Taint</span> the GPU nodes so ordinary Pods stay away.</li>
+    <li>Add a <span class="highlight">toleration</span> to GPU Pods so they are allowed on those nodes.</li>
+    <li>Add <span class="highlight">node affinity</span> (or nodeSelector) so GPU Pods go <span class="highlight">only</span> to GPU nodes.</li>
+  </ul>
+  <div class="footer">Kubernetes Concepts · Scheduling &amp; Jobs · 5 / 7</div>
+</div>
+
+<!-- SLIDE 6 -->
+<div class="slide">
+  <h1>Jobs</h1>
+  <p class="subtitle">Run a task to completion, then stop</p>
+
+  <ul>
+    <li>A Job creates one or more Pods and <span class="highlight">retries them until the task succeeds</span>.</li>
+    <li>When the required number of Pods finish successfully, the Job is <span class="highlight">complete</span>. Pods are not restarted forever like in a Deployment.</li>
+    <li>Use for: batch processing, data migration, backups, one-off scripts.</li>
+  </ul>
+
+<pre><code><span class="yaml-key">apiVersion:</span> <span class="yaml-val">batch/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Job</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-val">data-migration</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">completions:</span> <span class="yaml-val">5</span>                 <span class="yaml-cmt"># 5 successful Pods needed</span>
+  <span class="yaml-key">parallelism:</span> <span class="yaml-val">2</span>                 <span class="yaml-cmt"># run 2 at a time</span>
+  <span class="yaml-key">backoffLimit:</span> <span class="yaml-val">4</span>                <span class="yaml-cmt"># retries before the Job is marked Failed</span>
+  <span class="yaml-key">ttlSecondsAfterFinished:</span> <span class="yaml-val">3600</span>  <span class="yaml-cmt"># auto-delete 1 hour after it finishes</span>
+  <span class="yaml-key">template:</span>
+    <span class="yaml-key">spec:</span>
+      <span class="yaml-key">restartPolicy:</span> <span class="yaml-val">OnFailure</span>   <span class="yaml-cmt"># must be OnFailure or Never</span>
+      <span class="yaml-key">containers:</span>
+        - <span class="yaml-key">name:</span> <span class="yaml-val">worker</span>
+          <span class="yaml-key">image:</span> <span class="yaml-val">busybox:1.36</span>
+          <span class="yaml-key">command:</span> [<span class="yaml-val">"sh"</span>, <span class="yaml-val">"-c"</span>, <span class="yaml-val">"echo migrating; sleep 5"</span>]</code></pre>
+
+  <table style="margin-top:14px">
+    <tr><th style="width:250px">Field</th><th>Meaning</th></tr>
+    <tr><td><code>completions</code></td><td>How many Pods must finish successfully.</td></tr>
+    <tr><td><code>parallelism</code></td><td>How many Pods may run at the same time.</td></tr>
+    <tr><td><code>backoffLimit</code></td><td>Retries before failing (default 6).</td></tr>
+    <tr><td><code>activeDeadlineSeconds</code></td><td>Maximum total run time, then the Job is stopped.</td></tr>
+  </table>
+<pre><code>kubectl apply -f job.yaml
+kubectl get jobs ; kubectl logs job/data-migration</code></pre>
+  <div class="footer">Kubernetes Concepts · Scheduling &amp; Jobs · 6 / 7</div>
+</div>
+
+<!-- SLIDE 7 -->
+<div class="slide">
+  <h1>CronJobs</h1>
+  <p class="subtitle">A Job that runs on a schedule</p>
+
+<pre><code><span class="yaml-key">apiVersion:</span> <span class="yaml-val">batch/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">CronJob</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-val">nightly-backup</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">schedule:</span> <span class="yaml-val">"0 2 * * *"</span>            <span class="yaml-cmt"># every day at 02:00</span>
+  <span class="yaml-key">concurrencyPolicy:</span> <span class="yaml-val">Forbid</span>       <span class="yaml-cmt"># skip a run if the previous one is still going</span>
+  <span class="yaml-key">successfulJobsHistoryLimit:</span> <span class="yaml-val">3</span>
+  <span class="yaml-key">failedJobsHistoryLimit:</span> <span class="yaml-val">1</span>
+  <span class="yaml-key">jobTemplate:</span>
+    <span class="yaml-key">spec:</span>
+      <span class="yaml-key">template:</span>
+        <span class="yaml-key">spec:</span>
+          <span class="yaml-key">restartPolicy:</span> <span class="yaml-val">OnFailure</span>
+          <span class="yaml-key">containers:</span>
+            - { <span class="yaml-key">name:</span> <span class="yaml-val">backup</span>, <span class="yaml-key">image:</span> <span class="yaml-val">busybox:1.36</span>, <span class="yaml-key">command:</span> [<span class="yaml-val">"sh"</span>, <span class="yaml-val">"-c"</span>, <span class="yaml-val">"echo backup"</span>] }</code></pre>
+
+  <table style="margin-top:14px">
+    <tr><th style="width:250px"><code>concurrencyPolicy</code></th><th>If the previous run is still going</th></tr>
+    <tr><td><code>Allow</code> (default)</td><td>Start another run in parallel.</td></tr>
+    <tr><td><code>Forbid</code></td><td>Skip the new run.</td></tr>
+    <tr><td><code>Replace</code></td><td>Stop the old run and start the new one.</td></tr>
+  </table>
+
+  <table style="margin-top:14px">
+    <tr><th style="width:170px">Workload</th><th>Runs…</th><th>Use for</th></tr>
+    <tr><td>Deployment</td><td>Forever, replicas kept alive</td><td>Web / API services</td></tr>
+    <tr><td>DaemonSet</td><td>Forever, one per node</td><td>Node agents</td></tr>
+    <tr><td>Job</td><td>Until it succeeds</td><td>One-off tasks</td></tr>
+    <tr><td>CronJob</td><td>A Job on a schedule</td><td>Backups, reports, cleanup</td></tr>
+  </table>
+  <div class="footer">Kubernetes Concepts · Scheduling &amp; Jobs · 7 / 7</div>
+</div>
+
+</body>
+</html>

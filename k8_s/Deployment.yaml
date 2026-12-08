@@ -1,0 +1,59 @@
+Pods -> containers
+Deployment-> replicaset-> pod-> container
+
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: my-k8s-practice
+  labels:
+    app: k8s-practice
+spec:
+  containers:
+    - name: k8s-pod
+      image: ganapathivarma/k8s:latest
+      ports:
+        - containerPort: 80
+          protocol: TCP
+-------------------Deployment ---------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  labels:
+    app: k8s-practice
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: k8s-practice
+  template:
+    metadata:
+      labels:
+        app: k8s-practice
+    spec:
+      imagePullSecrets:
+        - name: dockerhub-secret
+      containers:
+        - name: k8s-practice
+          image: ganapathivarma/k8s:latest
+          envFrom:
+           - secretRef:
+              name: db-secret
+          ports:
+            - containerPort: 80
+
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my_k8s_deployment
+  label:
+    env: staging
+spec:
+  relicas: 2
+  selector:
+    matchLabels:
+      env: staging
+

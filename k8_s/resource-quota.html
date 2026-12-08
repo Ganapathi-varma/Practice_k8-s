@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes: ResourceQuota</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #1e1e2e; color: #e0e0e0; padding: 20px; }
+  .slide {
+    width: 1000px; min-height: 640px; margin: 0 auto 40px;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px; padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5); border: 1px solid #3a3a52;
+  }
+  h1 { font-size: 38px; color: #89b4fa; margin-bottom: 8px; border-bottom: 3px solid #89b4fa; padding-bottom: 12px; }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 28px; }
+  h2 { font-size: 24px; margin: 22px 0 14px; color: #f9e2af; }
+  .cols { display: flex; gap: 28px; }
+  .card { flex: 1; background: #313244; border-radius: 12px; padding: 24px; border-top: 5px solid; }
+  .c-blue { border-color: #89b4fa; } .c-blue h2 { color: #89b4fa; }
+  .c-green { border-color: #a6e3a1; } .c-green h2 { color: #a6e3a1; }
+  .c-red { border-color: #f38ba8; } .c-red h2 { color: #f38ba8; }
+  .c-orange { border-color: #fab387; } .c-orange h2 { color: #fab387; }
+  ul { list-style: none; }
+  li { font-size: 16px; line-height: 1.7; margin-bottom: 12px; padding-left: 26px; position: relative; }
+  li::before { content: "▸"; position: absolute; left: 0; color: #89b4fa; font-weight: bold; }
+  .highlight { color: #f9e2af; font-weight: 600; }
+  .k8s { color: #94e2d5; font-weight: 600; }
+  code { background: #11111b; padding: 2px 6px; border-radius: 4px; font-size: 14px; color: #a6e3a1; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
+  th, td { border: 1px solid #45475a; padding: 12px 14px; text-align: left; vertical-align: top; }
+  th { background: #45475a; color: #cdd6f4; font-size: 16px; }
+  td:first-child { color: #94e2d5; font-weight: 600; width: 230px; }
+  .footer { margin-top: 24px; font-size: 14px; color: #6c7086; text-align: center; }
+  .keypoint { background: #11111b; border-left: 4px solid #f9e2af; padding: 14px 18px; border-radius: 6px; margin-top: 20px; font-size: 15px; line-height: 1.6; }
+  pre { background: #11111b; border-radius: 8px; padding: 18px 20px; margin-top: 10px; overflow-x: auto; border: 1px solid #313244; }
+  pre code { background: none; padding: 0; color: #cdd6f4; font-size: 13.5px; line-height: 1.6; font-family: 'Consolas', 'Courier New', monospace; }
+  .k { color: #89b4fa; } .v { color: #a6e3a1; } .c { color: #6c7086; font-style: italic; }
+</style>
+</head>
+<body>
+
+<!-- Slide 1 -->
+<div class="slide">
+  <h1>Kubernetes ResourceQuota</h1>
+  <div class="subtitle">Limit the total resources a namespace can consume</div>
+
+  <h2>What is it?</h2>
+  <ul>
+    <li>A <span class="k8s">ResourceQuota</span> sets <span class="highlight">hard limits on aggregate resource usage</span> per namespace.</li>
+    <li>Prevents one team/app from consuming the whole cluster.</li>
+    <li>Applied to a <span class="k8s">Namespace</span>; enforced by the API server at creation time (admission control).</li>
+    <li>Can limit compute (CPU, memory), storage, and <span class="highlight">object counts</span> (pods, services, secrets...).</li>
+  </ul>
+
+  <div class="cols" style="margin-top:20px">
+    <div class="card c-blue">
+      <h2>Without quota</h2>
+      <ul><li>One namespace can starve others</li><li>Unbounded pod / PVC creation</li></ul>
+    </div>
+    <div class="card c-green">
+      <h2>With quota</h2>
+      <ul><li>Fair sharing between teams</li><li>Predictable cost &amp; capacity</li></ul>
+    </div>
+  </div>
+  <div class="footer">ResourceQuota · 1 / 7</div>
+</div>
+
+<!-- Slide 2 -->
+<div class="slide">
+  <h1>What Can Be Limited?</h1>
+  <div class="subtitle">Common quota keys in <code>spec.hard</code></div>
+  <table>
+    <tr><th>Category</th><th>Key</th><th>Meaning</th></tr>
+    <tr><td>Compute</td><td><code>requests.cpu</code>, <code>requests.memory</code></td><td>Sum of all container requests in the namespace</td></tr>
+    <tr><td>Compute</td><td><code>limits.cpu</code>, <code>limits.memory</code></td><td>Sum of all container limits in the namespace</td></tr>
+    <tr><td>Storage</td><td><code>requests.storage</code></td><td>Total PVC storage requested</td></tr>
+    <tr><td>Object count</td><td><code>pods</code>, <code>services</code>, <code>secrets</code>, <code>configmaps</code></td><td>Max number of such objects</td></tr>
+    <tr><td>Object count</td><td><code>persistentvolumeclaims</code></td><td>Max number of PVCs</td></tr>
+    <tr><td>Service types</td><td><code>services.loadbalancers</code>, <code>services.nodeports</code></td><td>Max LB / NodePort services</td></tr>
+  </table>
+  <div class="keypoint">
+    <b>Important:</b> if a quota is set on <code>requests.cpu</code> or <code>limits.cpu</code> (or memory), every new Pod
+    <span class="highlight">must specify</span> those values (or get them from a <span class="k8s">LimitRange</span> default) — otherwise the Pod is rejected.
+  </div>
+  <div class="footer">ResourceQuota · 2 / 7</div>
+</div>
+
+<!-- Slide 2a: general info -->
+<div class="slide">
+  <h1>General Information</h1>
+  <div class="subtitle">CPU, memory and their units</div>
+  <div class="cols">
+    <div class="card c-blue">
+      <h2>CPU</h2>
+      <ul>
+        <li>The processing power a container needs to run code.</li>
+        <li>Measured in <span class="highlight">cores</span>: <code>1</code> = one full core (1 vCPU).</li>
+        <li>Can be fractional: <code>500m</code> = 500 millicores = 0.5 core; <code>1000m</code> = <code>1</code>.</li>
+        <li>Compressible: over the limit, the container is <span class="highlight">throttled</span>, not killed.</li>
+      </ul>
+    </div>
+    <div class="card c-orange">
+      <h2>Memory (RAM)</h2>
+      <ul>
+        <li>The working space a container uses to hold data and running programs.</li>
+        <li>Measured in bytes: <code>Mi</code>, <code>Gi</code>.</li>
+        <li>Not compressible: over the limit, the container is <span class="highlight">OOM-killed</span> and restarted.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Memory units</h2>
+  <table>
+    <tr><th>Unit</th><th>Meaning</th><th>Value</th></tr>
+    <tr><td><code>Mi</code> (mebibyte)</td><td>Binary, powers of 1024</td><td>1024 × 1024 bytes (~1.05 million bytes)</td></tr>
+    <tr><td><code>Gi</code> (gibibyte)</td><td>Binary, powers of 1024</td><td>1024 Mi (~1.07 billion bytes)</td></tr>
+    <tr><td><code>M</code> (megabyte)</td><td>Decimal, powers of 1000</td><td>1,000,000 bytes (slightly less than <code>Mi</code>)</td></tr>
+  </table>
+  <div class="keypoint">
+    <code>1Gi = 1024Mi</code>. Case matters: <code>Mi</code> is valid, <code>mi</code> is not.
+    A lowercase <code>m</code> means "milli" and is used for CPU (<code>500m</code>).
+  </div>
+  <div class="footer">ResourceQuota · 3 / 7</div>
+</div>
+
+<!-- Slide 2b: requests vs limits -->
+<div class="slide">
+  <h1>Requests vs Limits</h1>
+  <div class="subtitle">The two kinds of restrictions set on a container</div>
+  <div class="cols">
+    <div class="card c-green">
+      <h2>request</h2>
+      <ul>
+        <li>The <span class="highlight">minimum</span> amount of CPU or memory the pod is <span class="highlight">guaranteed</span> to have.</li>
+        <li>Used by the scheduler to pick a node with enough free capacity.</li>
+        <li>Counted against <code>requests.cpu</code> / <code>requests.memory</code> in the quota.</li>
+      </ul>
+    </div>
+    <div class="card c-red">
+      <h2>limit</h2>
+      <ul>
+        <li>The <span class="highlight">maximum</span> amount of CPU or memory the pod can use.</li>
+        <li>CPU above the limit is throttled; memory above the limit gets the container OOM-killed.</li>
+        <li>Counted against <code>limits.cpu</code> / <code>limits.memory</code> in the quota.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Example (container spec)</h2>
+<pre><code><span class="k">resources:</span>
+  <span class="k">requests:</span>
+    <span class="k">cpu:</span> <span class="v">"1"</span>        <span class="c"># guaranteed minimum: 1 CPU</span>
+    <span class="k">memory:</span> <span class="v">100Mi</span>   <span class="c"># guaranteed minimum: 100 MiB</span>
+  <span class="k">limits:</span>
+    <span class="k">cpu:</span> <span class="v">"2"</span>        <span class="c"># maximum: 2 CPUs</span>
+    <span class="k">memory:</span> <span class="v">200Mi</span>   <span class="c"># maximum: 200 MiB</span></code></pre>
+
+  <div class="keypoint">
+    The field is <code>limits</code> (plural) in the manifest, and memory units are <code>Mi</code> (e.g. <code>100Mi</code>).
+    The quota's total <code>requests.*</code> and <code>limits.*</code> are the sums across all pods in the namespace.
+  </div>
+  <div class="footer">ResourceQuota · 4 / 7</div>
+</div>
+
+<!-- Slide 3 -->
+<div class="slide">
+  <h1>Example Manifest</h1>
+  <div class="subtitle">Quota for a <code>dev</code> namespace</div>
+<pre><code><span class="k">apiVersion:</span> <span class="v">v1</span>
+<span class="k">kind:</span> <span class="v">ResourceQuota</span>
+<span class="k">metadata:</span>
+  <span class="k">name:</span> <span class="v">dev-quota</span>
+  <span class="k">namespace:</span> <span class="v">dev</span>
+<span class="k">spec:</span>
+  <span class="k">hard:</span>
+    <span class="k">requests.cpu:</span> <span class="v">"2"</span>
+    <span class="k">requests.memory:</span> <span class="v">4Gi</span>
+    <span class="k">limits.cpu:</span> <span class="v">"4"</span>
+    <span class="k">limits.memory:</span> <span class="v">8Gi</span>
+    <span class="k">pods:</span> <span class="v">"10"</span>
+    <span class="k">services:</span> <span class="v">"5"</span>
+    <span class="k">persistentvolumeclaims:</span> <span class="v">"4"</span></code></pre>
+
+  <h2>Commands</h2>
+<pre><code><span class="c"># create namespace and apply quota</span>
+kubectl create namespace dev
+kubectl apply -f resource-quota.yaml
+
+<span class="c"># inspect usage vs. hard limits</span>
+kubectl get resourcequota -n dev
+kubectl describe resourcequota dev-quota -n dev</code></pre>
+  <div class="footer">ResourceQuota · 5 / 7</div>
+</div>
+
+<!-- Slide 3b: Pod under quota -->
+<div class="slide">
+  <h1>Pod Manifest Under the Quota</h1>
+  <div class="subtitle">The quota restricts the namespace; each Pod declares its own requests and limits</div>
+<pre><code><span class="k">apiVersion:</span> <span class="v">v1</span>
+<span class="k">kind:</span> <span class="v">Pod</span>
+<span class="k">metadata:</span>
+  <span class="k">name:</span> <span class="v">quota-demo-pod</span>
+  <span class="k">namespace:</span> <span class="v">dev</span>          <span class="c"># must be the namespace that has dev-quota</span>
+<span class="k">spec:</span>
+  <span class="k">containers:</span>
+    - <span class="k">name:</span> <span class="v">nginx</span>
+      <span class="k">image:</span> <span class="v">nginx:1.27-alpine</span>
+      <span class="k">resources:</span>
+        <span class="k">requests:</span>
+          <span class="k">cpu:</span> <span class="v">"1"</span>
+          <span class="k">memory:</span> <span class="v">100Mi</span>
+        <span class="k">limits:</span>
+          <span class="k">cpu:</span> <span class="v">"2"</span>
+          <span class="k">memory:</span> <span class="v">200Mi</span></code></pre>
+
+  <h2>How the quota counts it</h2>
+  <table>
+    <tr><th>Quota key (dev-quota)</th><th>Hard limit</th><th>Used by this Pod</th></tr>
+    <tr><td><code>requests.cpu</code></td><td>2</td><td>1</td></tr>
+    <tr><td><code>requests.memory</code></td><td>4Gi</td><td>100Mi</td></tr>
+    <tr><td><code>limits.cpu</code></td><td>4</td><td>2</td></tr>
+    <tr><td><code>limits.memory</code></td><td>8Gi</td><td>200Mi</td></tr>
+    <tr><td><code>pods</code></td><td>10</td><td>1</td></tr>
+  </table>
+  <div class="keypoint">
+    A second identical Pod fits (<code>requests.cpu</code> 2 of 2, <code>limits.cpu</code> 4 of 4). A third is <span class="highlight">rejected</span>
+    because it would exceed <code>requests.cpu</code>. If the Pod has no <code>resources</code> block, it is rejected too.
+  </div>
+  <div class="footer">ResourceQuota · 6 / 7</div>
+</div>
+
+<!-- Slide 4 -->
+<div class="slide">
+  <h1>Behavior &amp; Best Practices</h1>
+  <div class="subtitle">What happens when the quota is exceeded?</div>
+  <div class="cols">
+    <div class="card c-red">
+      <h2>When exceeded</h2>
+      <ul>
+        <li>New object creation is <span class="highlight">rejected</span> with <code>403 Forbidden: exceeded quota</code></li>
+        <li>Existing resources are <span class="highlight">not</span> affected or evicted</li>
+        <li>Quota changes are not retroactive</li>
+      </ul>
+    </div>
+    <div class="card c-orange">
+      <h2>Best practices</h2>
+      <ul>
+        <li>Pair with <span class="k8s">LimitRange</span> for per-pod defaults</li>
+        <li>Use one quota per team/environment namespace</li>
+        <li>Monitor with <code>kubectl describe quota</code></li>
+        <li>Use <code>scopes</code> / <code>scopeSelector</code> (e.g. PriorityClass) for finer control</li>
+      </ul>
+    </div>
+  </div>
+  <div class="keypoint">
+    <b>ResourceQuota vs LimitRange:</b> ResourceQuota limits the <i>total</i> for a namespace;
+    LimitRange limits/defaults <i>each</i> Pod or container.
+  </div>
+  <div class="footer">ResourceQuota · 7 / 7</div>
+</div>
+
+</body>
+</html>

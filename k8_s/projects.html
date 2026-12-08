@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes: Practice Projects &amp; Scenario Questions</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #1e1e2e; color: #e0e0e0; padding: 20px; }
+  .slide {
+    width: 1000px; min-height: 640px; margin: 0 auto 40px;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px; padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5); border: 1px solid #3a3a52;
+  }
+  h1 { font-size: 36px; color: #89b4fa; margin-bottom: 8px; border-bottom: 3px solid #89b4fa; padding-bottom: 12px; }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 24px; }
+  h2 { font-size: 22px; margin: 20px 0 12px; color: #f9e2af; }
+  .cols { display: flex; gap: 28px; }
+  .card { flex: 1; background: #313244; border-radius: 12px; padding: 22px; border-top: 5px solid; }
+  .c-blue { border-color: #89b4fa; } .c-blue h2 { color: #89b4fa; margin-top: 0; }
+  .c-green { border-color: #a6e3a1; } .c-green h2 { color: #a6e3a1; margin-top: 0; }
+  .c-orange { border-color: #fab387; } .c-orange h2 { color: #fab387; margin-top: 0; }
+  ul { list-style: none; }
+  li { font-size: 16px; line-height: 1.6; margin-bottom: 10px; padding-left: 26px; position: relative; }
+  li::before { content: "▸"; position: absolute; left: 0; color: #89b4fa; font-weight: bold; }
+  .highlight { color: #f9e2af; font-weight: 600; }
+  .k8s { color: #94e2d5; font-weight: 600; }
+  code { background: #11111b; padding: 2px 6px; border-radius: 4px; font-size: 14px; color: #a6e3a1; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
+  th, td { border: 1px solid #45475a; padding: 12px 14px; text-align: left; vertical-align: top; }
+  th { background: #45475a; color: #cdd6f4; font-size: 16px; }
+  td:first-child { color: #94e2d5; font-weight: 600; width: 190px; }
+  .footer { margin-top: 24px; font-size: 14px; color: #6c7086; text-align: center; }
+  .keypoint { background: #11111b; border-left: 4px solid #f9e2af; padding: 14px 18px; border-radius: 6px; margin-top: 20px; font-size: 15px; line-height: 1.6; }
+  pre { background: #11111b; border-radius: 8px; padding: 16px 20px; margin-top: 10px; overflow-x: auto; border: 1px solid #313244; }
+  pre code { background: none; padding: 0; color: #cdd6f4; font-size: 13.5px; line-height: 1.6; font-family: 'Consolas', 'Courier New', monospace; }
+  .badge { display: inline-block; background: #11111b; color: #f9e2af; border-radius: 20px; padding: 3px 14px; font-size: 14px; margin-bottom: 14px; }
+  .tag { display: inline-block; background: #45475a; color: #94e2d5; border-radius: 6px; padding: 2px 10px; font-size: 13px; margin: 0 6px 6px 0; }
+  .check li::before { content: "☐"; color: #a6e3a1; }
+  .q { background: #313244; border-left: 4px solid #89b4fa; border-radius: 8px; padding: 12px 18px; margin-bottom: 12px; font-size: 15px; line-height: 1.55; }
+  .q .n { color: #f9e2af; font-weight: 700; margin-right: 6px; }
+  .q details { margin-top: 8px; }
+  .q summary { cursor: pointer; color: #a6e3a1; font-weight: 600; font-size: 14px; }
+  .q details p { margin-top: 8px; color: #cdd6f4; background: #11111b; border-radius: 6px; padding: 10px 14px; }
+  .topic-tag { display: inline-block; background: #11111b; color: #f9e2af; border-radius: 20px; padding: 3px 14px; font-size: 14px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<!-- Slide 1: Overview -->
+<div class="slide">
+  <h1>Kubernetes Practice: Projects &amp; Scenario Questions</h1>
+  <div class="subtitle">Five hands-on projects and real-world scenario questions covering every topic in this folder</div>
+
+  <h2>Topics covered</h2>
+  <table>
+    <tr><th>Topic</th><th>Key ideas</th><th style="width:150px">Practice</th></tr>
+    <tr><td>Pods &amp; Deployments</td><td>Pod → container; Deployment → ReplicaSet → Pod; replicas, labels, selectors</td><td>Projects 1, 5</td></tr>
+    <tr><td>ConfigMaps &amp; Secrets</td><td>Create from literal / file / env file; <code>env</code>, <code>envFrom</code>; <code>imagePullSecrets</code></td><td>Project 1 · Q set A</td></tr>
+    <tr><td>Namespaces</td><td>default, kube-system, kube-public, kube-node-lease; custom namespaces; deleting a namespace</td><td>Project 2 · Q set B</td></tr>
+    <tr><td>DaemonSet</td><td>One pod per node; monitoring / logging agents; tolerations</td><td>Project 3 · Q set C</td></tr>
+    <tr><td>Stateful vs Stateless</td><td>Deployment vs StatefulSet; ordered scaling; stable identity</td><td>Project 3 · Q set D</td></tr>
+    <tr><td>Volumes</td><td>emptyDir, hostPath, PersistentVolume, PersistentVolumeClaim</td><td>Project 4 · Q set E</td></tr>
+    <tr><td>ResourceQuota</td><td>requests vs limits; <code>Mi</code>/<code>Gi</code>; CPU cores / millicores; hard limits per namespace</td><td>Project 2 · Q set F</td></tr>
+    <tr><td>Network Policies</td><td>default deny; ingress / egress; selectors; Calico</td><td>Project 5 · Q set G</td></tr>
+  </table>
+
+  <div class="keypoint">
+    <b>How to use this page:</b> build Projects 1–5 on a test cluster (for example minikube or kind with Calico),
+    then answer the scenario questions (slides 7–13) <i>before</i> opening the hidden answers.
+  </div>
+  <div class="footer">Practice Projects · 1 / 13</div>
+</div>
+
+<!-- Slide 2: Project 1 -->
+<div class="slide">
+  <h1>Project 1: Configurable Web App</h1>
+  <span class="badge">Level: Beginner</span><br>
+  <span class="tag">Deployment</span><span class="tag">ConfigMap</span><span class="tag">Secret</span><span class="tag">Labels</span>
+
+  <h2>Scenario</h2>
+  <p style="font-size:16px; line-height:1.6">
+    You are deploying a web application that needs a non-sensitive setting (<code>APP_MODE</code>, <code>LOG_LEVEL</code>)
+    and a sensitive one (<code>DB_USER</code>, <code>DB_PASSWORD</code>). The image is in a private registry.
+  </p>
+
+  <h2>Tasks</h2>
+  <ul class="check">
+    <li>Create a ConfigMap <code>app-config</code> with <code>APP_MODE=production</code> and <code>LOG_LEVEL=info</code> (use <code>--from-literal</code>).</li>
+    <li>Create a Secret <code>db-secret</code> with <code>DB_USER</code> and <code>DB_PASSWORD</code>.</li>
+    <li>Create a docker-registry secret <code>dockerhub-secret</code> for the private image.</li>
+    <li>Write a Deployment with <span class="highlight">3 replicas</span>, label <code>app: web</code>, using <code>envFrom</code> for both the ConfigMap and the Secret, and <code>imagePullSecrets</code>.</li>
+    <li>Exec into a pod and print the variables with <code>env</code>.</li>
+    <li>Delete one pod and watch the ReplicaSet recreate it.</li>
+  </ul>
+
+  <div class="keypoint">
+    <b>Check yourself:</b> Why is a Secret not "encrypted"? What is the difference between a Pod's <code>env</code> and <code>envFrom</code>?
+    What happens to the pod count if you delete one pod manually?
+  </div>
+  <div class="footer">Practice Projects · 2 / 13</div>
+</div>
+
+<!-- Slide 3: Project 2 -->
+<div class="slide">
+  <h1>Project 2: Team Namespace with Quota</h1>
+  <span class="badge">Level: Intermediate</span><br>
+  <span class="tag">Namespace</span><span class="tag">ResourceQuota</span><span class="tag">requests / limits</span><span class="tag">Deployment</span>
+
+  <h2>Scenario</h2>
+  <p style="font-size:16px; line-height:1.6">
+    A cluster is shared by two teams. Give team <code>team-a</code> its own namespace and make sure it can never use more
+    than its fair share of the cluster.
+  </p>
+
+  <h2>Tasks</h2>
+  <ul class="check">
+    <li>Create the namespace <code>team-a</code>.</li>
+    <li>Create a ResourceQuota <code>team-a-quota</code> in that namespace: <code>requests.cpu: 2</code>, <code>requests.memory: 2Gi</code>, <code>limits.cpu: 4</code>, <code>limits.memory: 4Gi</code>, <code>pods: 5</code>.</li>
+    <li>Deploy an nginx Deployment with <span class="highlight">2 replicas</span>. Each container: request <code>500m</code> CPU / <code>256Mi</code>, limit <code>1</code> CPU / <code>512Mi</code>.</li>
+    <li>Run <code>kubectl describe resourcequota team-a-quota -n team-a</code> and read used vs hard values.</li>
+    <li>Scale the Deployment to <span class="highlight">10 replicas</span>. How many pods actually run? Find the quota error in <code>kubectl describe rs</code>.</li>
+    <li>Try creating a pod <span class="highlight">without</span> requests/limits. What error do you get? Why?</li>
+    <li>Delete the namespace and confirm everything inside is gone.</li>
+  </ul>
+
+  <div class="keypoint">
+    <b>Check yourself:</b> Is the limit the minimum or maximum? What do <code>500m</code> (CPU) and <code>256Mi</code> (memory) mean?
+    Does exceeding the quota evict existing pods?
+  </div>
+  <div class="footer">Practice Projects · 3 / 13</div>
+</div>
+
+<!-- Slide 4: Project 3 -->
+<div class="slide">
+  <h1>Project 3: Database + Node Monitoring</h1>
+  <span class="badge">Level: Advanced</span><br>
+  <span class="tag">StatefulSet</span><span class="tag">DaemonSet</span><span class="tag">Secret</span><span class="tag">Namespace</span><span class="tag">Quota</span>
+
+  <h2>Scenario</h2>
+  <p style="font-size:16px; line-height:1.6">
+    Build a small platform in a namespace <code>platform</code>: a stateful database that keeps its data, and a monitoring agent that runs on every node.
+  </p>
+
+  <h2>Tasks</h2>
+  <ul class="check">
+    <li>Create the namespace <code>platform</code> and a quota limiting it to <code>pods: 10</code> and <code>limits.memory: 4Gi</code>.</li>
+    <li>Create a Secret <code>db-secret</code> for the database password and a ConfigMap for the database name.</li>
+    <li>Deploy a <span class="k8s">StatefulSet</span> (for example postgres or mysql) with <span class="highlight">2 replicas</span>, using the Secret and ConfigMap, with requests/limits set on the container.</li>
+    <li>Observe the pod names (<code>db-0</code>, <code>db-1</code>) and delete <code>db-0</code>. Does it come back with the <span class="highlight">same name</span>?</li>
+    <li>Deploy a <span class="k8s">DaemonSet</span> running a lightweight agent (for example <code>busybox</code> printing node info in a loop) in the same namespace.</li>
+    <li>Confirm there is exactly one DaemonSet pod per node with <code>kubectl get pods -o wide</code>.</li>
+    <li>Write a short note: why is the database a StatefulSet and the web tier (Project 1) a Deployment?</li>
+  </ul>
+
+  <div class="keypoint">
+    <b>Check yourself:</b> What would happen to the DaemonSet if a new node joins the cluster? What breaks if you run the database as a normal Deployment with 2 replicas?
+  </div>
+  <div class="footer">Practice Projects · 4 / 13</div>
+</div>
+
+<!-- Slide 5: Project 4 -->
+<div class="slide">
+  <h1>Project 4: Shared and Persistent Storage</h1>
+  <span class="badge">Level: Intermediate</span><br>
+  <span class="tag">emptyDir</span><span class="tag">hostPath</span><span class="tag">PersistentVolume</span><span class="tag">PersistentVolumeClaim</span>
+
+  <h2>Scenario</h2>
+  <p style="font-size:16px; line-height:1.6">
+    A pod has a <code>writer</code> container that produces logs and a <code>reader</code> container that ships them.
+    A separate app needs storage that <span class="highlight">survives pod deletion</span>.
+  </p>
+
+  <h2>Tasks</h2>
+  <ul class="check">
+    <li>Create a pod <code>shared-pod</code> with two containers sharing an <code>emptyDir</code> volume: <code>writer</code> mounts it at <code>/data</code>, <code>reader</code> at <code>/logs</code>.</li>
+    <li>Check with <code>kubectl logs shared-pod -c reader</code> that the reader sees what the writer wrote.</li>
+    <li>Make the writer container crash (restart it) and confirm the file is still there. Then delete the pod and confirm the data is gone.</li>
+    <li>Create a pod that mounts the node's <code>/var/log</code> with <code>hostPath</code> and <code>readOnly: true</code>. Why is this acceptable for a log agent but not for a database?</li>
+    <li>Create a PersistentVolume of <code>5Gi</code> (NFS, or a <code>hostPath</code> PV in a lab) and a PVC requesting <code>3Gi</code>. Check that <code>kubectl get pv,pvc</code> shows <code>Bound</code>.</li>
+    <li>Mount the PVC in a pod, write a file, delete the pod, recreate it and confirm the file is still there.</li>
+  </ul>
+
+  <div class="keypoint">
+    <b>Check yourself:</b> Which volume types survive a container restart? Which survive pod deletion? Why does the pod reference the PVC and not the PV?
+  </div>
+  <div class="footer">Practice Projects · 5 / 13</div>
+</div>
+
+<!-- Slide 6: Project 5 -->
+<div class="slide">
+  <h1>Project 5: Secure Three-Tier App</h1>
+  <span class="badge">Level: Advanced</span><br>
+  <span class="tag">Network Policies</span><span class="tag">Calico</span><span class="tag">Deployment</span><span class="tag">Namespace</span><span class="tag">Labels</span>
+
+  <h2>Scenario</h2>
+  <p style="font-size:16px; line-height:1.6">
+    In namespace <code>shop</code> you run a <code>frontend</code>, a <code>backend</code> and a <code>database</code>.
+    Only frontend → backend → database may talk to each other. Everything else must be blocked.
+  </p>
+
+  <h2>Tasks</h2>
+  <ul class="check">
+    <li>Create the namespace <code>shop</code> and three Deployments with labels <code>app: frontend</code>, <code>app: backend</code>, <code>app: database</code>, each with a Service.</li>
+    <li>From a temporary pod (<code>kubectl run test --rm -it --image=busybox -n shop -- sh</code>) confirm that <span class="highlight">everything can reach everything</span>.</li>
+    <li>Apply a <code>default-deny-all</code> policy (Ingress + Egress) and confirm all traffic is now blocked.</li>
+    <li>Allow <code>frontend → backend</code> on the app port, and <code>backend → database</code> on the database port.</li>
+    <li>Allow egress to the cluster DNS (port 53, UDP and TCP) so Pods can resolve Service names.</li>
+    <li>Verify: the temporary test pod can <span class="highlight">not</span> reach the database, but the backend can.</li>
+  </ul>
+
+  <div class="keypoint">
+    <b>Check yourself:</b> Which policies select the database Pod? What happens to a Pod that no policy selects?
+    What if the cluster's CNI plugin does not enforce NetworkPolicy? (Our project uses <span class="k8s">Calico</span>.)
+  </div>
+  <div class="footer">Practice Projects · 6 / 13</div>
+</div>
+
+<!-- Slide 7: Questions A -->
+<div class="slide">
+  <h1>Scenario Questions: ConfigMaps &amp; Secrets</h1>
+  <span class="topic-tag">Question set A · ConfigMaps &amp; Secrets · real-world scenarios</span>
+  <div class="q"><span class="n">QA1.</span>Your team changes <code>LOG_LEVEL</code> from <code>info</code> to <code>debug</code> in the <code>app-config</code> ConfigMap. The web app loads it with <code>envFrom</code> and still logs at <code>info</code>. A second app that mounts the same ConfigMap as a volume did pick up the change. Why, and how do you fix the first app?
+    <details><summary>Show answer</summary><p>Environment variables are read once when the container starts, so they never update. Files from a mounted ConfigMap volume refresh automatically. Restart the pods, for example <code>kubectl rollout restart deployment web</code>.</p></details>
+  </div>
+  <div class="q"><span class="n">QA2.</span>You deploy a Pod into namespace <code>prod</code> that uses <code>envFrom</code> with ConfigMap <code>db-config</code>. The Pod fails with <code>CreateContainerConfigError</code>, although <code>kubectl get cm -n dev</code> shows <code>db-config</code>. What is wrong and how do you fix it?
+    <details><summary>Show answer</summary><p>A ConfigMap must be in the <b>same namespace</b> as the Pod. Create <code>db-config</code> in <code>prod</code>. If the settings are not essential, you can mark the reference <code>optional: true</code> so the Pod still starts.</p></details>
+  </div>
+  <div class="q"><span class="n">QA3.</span>A security review finds <code>DB_PASSWORD</code> in a ConfigMap, and a Secret YAML with base64 values committed to Git. What do you change, and what do you tell the team about base64?
+    <details><summary>Show answer</summary><p>Move the password to a Secret, remove it from the ConfigMap, and <b>rotate it</b> because it is already exposed in Git history. Do not commit raw Secret YAML; create it from the pipeline or use a secret manager. Base64 is only encoding, not encryption. Real protection comes from RBAC plus encryption at rest in etcd.</p></details>
+  </div>
+  <div class="footer">Practice Projects · 7 / 13</div>
+</div>
+
+<!-- Slide 8: Questions B -->
+<div class="slide">
+  <h1>Scenario Questions: Namespaces</h1>
+  <span class="topic-tag">Question set B · Namespaces · real-world scenarios</span>
+  <div class="q"><span class="n">QB1.</span>The dev and prod teams both want to deploy an app called <code>frontend</code> on the same cluster. Will the names clash, and how do you reduce the risk of running a command against prod by accident?
+    <details><summary>Show answer</summary><p>No. Names only need to be unique <b>within</b> a namespace, so create <code>dev</code> and <code>prod</code> namespaces. Deploy with <code>-n</code> or <code>metadata.namespace</code>, set a default with <code>kubectl config set-context --current --namespace=dev</code>, and run <code>kubectl config current-context</code> before destructive commands.</p></details>
+  </div>
+  <div class="q"><span class="n">QB2.</span>Someone ran <code>kubectl delete namespace team-a</code> by mistake. What is deleted, what survives, and can you get the data back?
+    <details><summary>Show answer</summary><p>Deleted: all namespaced objects (Pods, Deployments, Services, ConfigMaps, Secrets, PVCs, Roles). Survives: Nodes, the PersistentVolume objects, ClusterRoles, StorageClasses. Whether the data survives depends on the PV reclaim policy (<code>Delete</code> wipes it, <code>Retain</code> keeps it). There is no undo. Recover from manifests in Git or a backup tool such as Velero.</p></details>
+  </div>
+  <div class="q"><span class="n">QB3.</span>A namespace has been stuck in <code>Terminating</code> for an hour, and a colleague wants to deploy a quick test app into <code>kube-system</code>. What do you check, and what do you answer?
+    <details><summary>Show answer</summary><p>A leftover <b>finalizer</b> is the usual cause: inspect with <code>kubectl get ns &lt;name&gt; -o yaml</code> and find the object or finalizer that blocks cleanup. <code>kube-system</code> is for cluster components (CoreDNS, kube-proxy, the CNI). Use your own namespace, and never delete <code>kube-system</code>.</p></details>
+  </div>
+  <div class="footer">Practice Projects · 8 / 13</div>
+</div>
+
+<!-- Slide 9: Questions C -->
+<div class="slide">
+  <h1>Scenario Questions: DaemonSet</h1>
+  <span class="topic-tag">Question set C · DaemonSet · real-world scenarios</span>
+  <div class="q"><span class="n">QC1.</span>Your cluster grows from 5 to 8 nodes. A Fluentd log collector runs as a DaemonSet. How many pods run afterwards, and what do you have to do?
+    <details><summary>Show answer</summary><p>8 pods, and nothing. A DaemonSet has no <code>replicas</code> field. The node count decides the pod count, and a pod is scheduled automatically onto each new node. When a node is removed, its pod is garbage-collected.</p></details>
+  </div>
+  <div class="q"><span class="n">QC2.</span>Your monitoring agent runs on all worker nodes but not on the control-plane nodes, so you have blind spots. Why, and how do you fix it?
+    <details><summary>Show answer</summary><p>Control-plane nodes are <b>tainted</b> (<code>NoSchedule</code>). Add a toleration to the pod template: <code>key: node-role.kubernetes.io/control-plane</code>, <code>operator: Exists</code>, <code>effect: NoSchedule</code>.</p></details>
+  </div>
+  <div class="q"><span class="n">QC3.</span>A GPU metrics exporter must run only on nodes labelled <code>gpu=true</code>, and you must roll out a new image without stopping monitoring everywhere at once. Why not just use a Deployment?
+    <details><summary>Show answer</summary><p>Use <code>nodeSelector</code> (or node affinity) in the DaemonSet pod template and <code>updateStrategy: RollingUpdate</code>; follow it with <code>kubectl rollout status ds/&lt;name&gt;</code>. A Deployment does not guarantee one pod per node and does not follow the cluster as nodes come and go.</p></details>
+  </div>
+  <div class="footer">Practice Projects · 9 / 13</div>
+</div>
+
+<!-- Slide 10: Questions D -->
+<div class="slide">
+  <h1>Scenario Questions: Stateful vs Stateless</h1>
+  <span class="topic-tag">Question set D · Stateful vs Stateless · real-world scenarios</span>
+  <div class="q"><span class="n">QD1.</span>A team runs MySQL as a Deployment with 2 replicas. After pod restarts they lose data, and the two pods hold different data. Explain what is wrong and how to fix it.
+    <details><summary>Show answer</summary><p>Deployment pods are interchangeable, have random names and no dedicated persistent storage, so local data is lost and each replica diverges. Use a <b>StatefulSet</b> with persistent volumes: stable names (<code>db-0</code>, <code>db-1</code>) and one PersistentVolume per pod.</p></details>
+  </div>
+  <div class="q"><span class="n">QD2.</span>Traffic spikes. You scale a web API Deployment from 3 to 20 replicas, and a database StatefulSet from 3 to 5. How does the scaling differ?
+    <details><summary>Show answer</summary><p>The Deployment creates pods <b>in parallel</b> with random names, so it is fast. The StatefulSet creates <b>one at a time, in order</b> (<code>db-3</code>, then <code>db-4</code>), each waiting until the previous one is Running and Ready, so it is slower.</p></details>
+  </div>
+  <div class="q"><span class="n">QD3.</span>To save cost you scale the StatefulSet from 5 down to 3, and a week later back to 5. Which pods go, and what happens to their data?
+    <details><summary>Show answer</summary><p>Scale-down is in <b>reverse order</b>: <code>db-4</code> then <code>db-3</code>. Their PersistentVolumes are <b>not deleted</b>. When you scale up again, <code>db-3</code> and <code>db-4</code> come back with the same names and reattach to the same data.</p></details>
+  </div>
+  <div class="footer">Practice Projects · 10 / 13</div>
+</div>
+
+<!-- Slide 11: Questions E -->
+<div class="slide">
+  <h1>Scenario Questions: Volumes</h1>
+  <span class="topic-tag">Question set E · Volumes · real-world scenarios</span>
+  <div class="q"><span class="n">QE1.</span>A pod has a writer container and a log-shipper container that must share files. The writer crashes and restarts, and later someone deletes the pod. Which volume type fits, and when is data lost?
+    <details><summary>Show answer</summary><p><code>emptyDir</code>. It is shared by all containers in the pod and survives a <b>container</b> crash or restart. The data is lost when the <b>pod</b> is deleted.</p></details>
+  </div>
+  <div class="q"><span class="n">QE2.</span>A pod used <code>hostPath: /data</code> for its database. After a node failure the pod starts on another node and the database is empty. Why, what should you use, and what is the security risk of hostPath?
+    <details><summary>Show answer</summary><p><code>hostPath</code> data lives on <b>one node's disk</b>, and the new node has an empty folder. Use a PV + PVC backed by network storage (EBS / NFS). hostPath also exposes the node's file system to the container.</p></details>
+  </div>
+  <div class="q"><span class="n">QE3.</span>A developer needs 13Gi of storage for an app but does not know if the cluster uses EBS or NFS. Who creates what, and what does the pod reference?
+    <details><summary>Show answer</summary><p>The admin provisions the storage and creates a <b>PersistentVolume</b>. The developer creates a <b>PersistentVolumeClaim</b> for 13Gi, and Kubernetes binds it to a PV with enough space. The pod references only the PVC, so it never needs to know the backend. The data survives pod deletion.</p></details>
+  </div>
+  <div class="footer">Practice Projects · 11 / 13</div>
+</div>
+
+<!-- Slide 12: Questions F -->
+<div class="slide">
+  <h1>Scenario Questions: ResourceQuota</h1>
+  <span class="topic-tag">Question set F · ResourceQuota · real-world scenarios</span>
+  <div class="q"><span class="n">QF1.</span>Namespace <code>team-a</code> has a quota of <code>requests.cpu: 2</code>, <code>limits.cpu: 4</code>, <code>pods: 5</code>. Each pod requests <code>500m</code> CPU with a limit of <code>1</code>. You scale the Deployment to 10 replicas. How many pods run, and why?
+    <details><summary>Show answer</summary><p><b>4 pods</b>: <code>2 / 0.5 = 4</code> by requests and <code>4 / 1 = 4</code> by limits; the pod-count limit of 5 is not reached. The ReplicaSet cannot create the rest and shows <code>403 Forbidden: exceeded quota</code> in <code>kubectl describe rs</code>. Existing pods are not evicted.</p></details>
+  </div>
+  <div class="q"><span class="n">QF2.</span>A developer applies a pod without a <code>resources</code> block in a namespace that has a CPU and memory quota, and it is rejected. Why, and what are two ways to fix it?
+    <details><summary>Show answer</summary><p>When a quota covers CPU or memory, every new pod must declare requests and limits. Fix it by adding a <code>resources</code> block to the pod spec, or by creating a <b>LimitRange</b> that provides defaults.</p></details>
+  </div>
+  <div class="q"><span class="n">QF3.</span>A Java container keeps restarting with <code>OOMKilled</code>, while a CPU-heavy job in the same namespace is only slow and never restarts. Explain the difference and what you change.
+    <details><summary>Show answer</summary><p>Memory is not compressible: above its limit the container is <b>OOM-killed</b> and restarted. CPU is compressible: above its limit the container is only <b>throttled</b>. Fix the memory leak or raise the memory limit (within the quota). Requests are the guaranteed minimum used for scheduling; limits are the maximum.</p></details>
+  </div>
+  <div class="footer">Practice Projects · 12 / 13</div>
+</div>
+
+<!-- Slide 13: Questions G -->
+<div class="slide">
+  <h1>Scenario Questions: Network Policies</h1>
+  <span class="topic-tag">Question set G · Network Policies · real-world scenarios</span>
+  <div class="q"><span class="n">QG1.</span>Security wants only frontend → backend → database, and no other pod may reach the database. Which policies do you create?
+    <details><summary>Show answer</summary><p>First a <b>default-deny-all</b> policy in the namespace. Then one allow policy for the backend (ingress from <code>app: frontend</code> on the app port) and one for the database (ingress from <code>app: backend</code> on the database port). If egress is denied too, add the matching egress rules.</p></details>
+  </div>
+  <div class="q"><span class="n">QG2.</span>After applying a default-deny policy (Ingress + Egress), the backend can reach the database by IP, but not by Service name. Why, and how do you fix it?
+    <details><summary>Show answer</summary><p>Denying egress also blocks <b>DNS</b>. Add an egress rule that allows traffic to CoreDNS (the <code>kube-system</code> namespace) on port 53, UDP and TCP.</p></details>
+  </div>
+  <div class="q"><span class="n">QG3.</span>You applied a policy that should block a test pod from the database, but the test pod still reaches it. Name three things to check.
+    <details><summary>Show answer</summary><p>1) The <b>CNI plugin must enforce policies</b> (our project uses Calico); otherwise the policy has no effect. 2) The policy's namespace and <code>podSelector</code> labels must match the database Pod. 3) Policies are additive: another policy may already allow that traffic, and in <code>from</code> a <code>podSelector</code> and <code>namespaceSelector</code> in the same item mean AND, in separate items OR.</p></details>
+  </div>
+  <div class="footer">Practice Projects · 13 / 13</div>
+</div>
+
+</body>
+</html>

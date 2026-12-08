@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes: Deployment Policies</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    padding: 20px;
+  }
+  .slide {
+    width: 1000px;
+    min-height: 640px;
+    margin: 0 auto 40px;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px;
+    padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    border: 1px solid #3a3a52;
+  }
+  h1 {
+    font-size: 38px;
+    color: #89b4fa;
+    margin-bottom: 8px;
+    border-bottom: 3px solid #89b4fa;
+    padding-bottom: 12px;
+  }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 28px; }
+  h2 { font-size: 24px; margin: 22px 0 14px; }
+  .cols { display: flex; gap: 28px; }
+  .card {
+    flex: 1;
+    background: #313244;
+    border-radius: 12px;
+    padding: 24px;
+    border-top: 5px solid;
+  }
+  .c-open  { border-color: #f38ba8; }
+  .c-deny  { border-color: #a6e3a1; }
+  .c-in    { border-color: #89b4fa; }
+  .c-out   { border-color: #fab387; }
+  .c-open h2 { color: #f38ba8; }
+  .c-deny h2 { color: #a6e3a1; }
+  .c-in h2   { color: #89b4fa; }
+  .c-out h2  { color: #fab387; }
+  ul { list-style: none; }
+  li {
+    font-size: 16px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+    padding-left: 26px;
+    position: relative;
+  }
+  li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: #89b4fa;
+    font-weight: bold;
+  }
+  .highlight { color: #f9e2af; font-weight: 600; }
+  .k8s { color: #94e2d5; font-weight: 600; }
+  code {
+    background: #11111b;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 14px;
+    color: #a6e3a1;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 15px;
+  }
+  th, td {
+    border: 1px solid #45475a;
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #45475a; color: #cdd6f4; font-size: 16px; }
+  td:first-child { color: #94e2d5; font-weight: 600; width: 210px; }
+  .footer { margin-top: 24px; font-size: 14px; color: #6c7086; text-align: center; }
+  .keypoint {
+    background: #11111b;
+    border-left: 4px solid #f9e2af;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin-top: 20px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .keypoint.danger { border-left-color: #f38ba8; }
+  pre {
+    background: #11111b;
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-top: 10px;
+    overflow-x: auto;
+    border: 1px solid #313244;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: #cdd6f4;
+    font-size: 13.5px;
+    line-height: 1.6;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+  .yaml-key { color: #89b4fa; }
+  .yaml-val { color: #a6e3a1; }
+  .yaml-cmt { color: #6c7086; font-style: italic; }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 18px 0 6px;
+    font-size: 15px;
+  }
+  .node {
+    background: #313244;
+    border: 2px solid #89b4fa;
+    border-radius: 10px;
+    padding: 12px 20px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .node.blocked { border-color: #f38ba8; color: #f38ba8; }
+  .arrow-ok  { color: #a6e3a1; font-size: 26px; font-weight: bold; }
+  .arrow-no  { color: #f38ba8; font-size: 26px; font-weight: bold; }
+  .tag {
+    display: inline-block; background: #11111b; border: 1px solid #45475a;
+    border-radius: 14px; padding: 2px 12px; font-size: 14px; color: #f9e2af; margin: 2px 4px 2px 0;
+  }
+  ol.steps { list-style: none; counter-reset: s; }
+  ol.steps li { counter-increment: s; padding-left: 44px; }
+  ol.steps li::before {
+    content: counter(s); background: #89b4fa; color: #1e1e2e; font-weight: bold;
+    width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; top: 0; left: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1 -->
+<div class="slide">
+  <h1>What Are Deployment Policies?</h1>
+  <p class="subtitle">Rules for how a Deployment replaces old Pods with new ones</p>
+
+  <div class="cols">
+    <div class="card c-in">
+      <h2>🎯 The Problem</h2>
+      <ul>
+        <li>You change the image or config, and the running Pods must be <span class="highlight">replaced</span>.</li>
+        <li>Replacing them badly causes <span class="highlight">downtime</span> or ships a broken version to everyone.</li>
+      </ul>
+    </div>
+    <div class="card c-deny">
+      <h2>✅ The Answer</h2>
+      <ul>
+        <li>The Deployment's <code>spec.strategy</code> controls <span class="highlight">how</span> the switch happens.</li>
+        <li>Extra settings control how <span class="highlight">safe</span> it is and how to <span class="highlight">go back</span>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 style="color:#f9e2af">Two built-in strategies (plus Blue/Green and Canary on slides 5 and 6)</h2>
+  <table>
+    <tr><th>Strategy</th><th>How it works</th><th style="width:180px">Downtime?</th></tr>
+    <tr><td><code>RollingUpdate</code></td><td>Default. Pods are replaced a few at a time; old and new versions run side by side for a while.</td><td style="color:#a6e3a1;font-weight:600">No downtime</td></tr>
+    <tr><td><code>Recreate</code></td><td>All old Pods are stopped first, then the new Pods are started.</td><td style="color:#f38ba8;font-weight:600">Has downtime</td></tr>
+  </table>
+
+  <div class="keypoint">
+    A new rollout starts only when the <span class="highlight">Pod template</span> changes (image, env, labels in the template).
+    Changing <code>replicas</code> alone just scales; it is not a rollout.
+  </div>
+  <div class="footer">Kubernetes Concepts · Deployment Policies · 1 / 6</div>
+</div>
+
+<!-- SLIDE 2 -->
+<div class="slide">
+  <h1>RollingUpdate: maxSurge &amp; maxUnavailable</h1>
+  <p class="subtitle">How many Pods may be added or missing during the update</p>
+
+  <table>
+    <tr><th>Setting</th><th>Meaning</th><th style="width:150px">Default</th></tr>
+    <tr><td><code>maxSurge</code></td><td>How many Pods <span class="highlight">above</span> the desired replica count may exist during the update (number or %). Rounded up.</td><td>25%</td></tr>
+    <tr><td><code>maxUnavailable</code></td><td>How many Pods may be <span class="highlight">unavailable</span> during the update (number or %). Rounded down.</td><td>25%</td></tr>
+  </table>
+
+  <h2 style="color:#a6e3a1">How a rolling update works</h2>
+  <ul>
+    <li>You change the image. The Deployment creates a <span class="highlight">new ReplicaSet</span> for the new version.</li>
+    <li>The new ReplicaSet starts <span class="highlight">new Pods</span>; as they become ready, the <span class="highlight">old Pods are deleted</span>, a few at a time.</li>
+    <li>At the end the old ReplicaSet has 0 Pods (it is kept for rollback).</li>
+  </ul>
+
+  <div class="keypoint" style="border-left-color:#a6e3a1">
+    <strong>✅ No downtime:</strong> with a rolling update, some Pods always keep serving traffic while others are replaced.
+    The app stays available the whole time, unlike <code>Recreate</code>, which stops everything first and has downtime.
+  </div>
+
+  <h2 style="color:#a6e3a1">Example manifest: 4 replicas, maxSurge 1, maxUnavailable 1</h2>
+<pre><code><span class="yaml-cmt"># web-deployment.yaml</span>
+<span class="yaml-key">apiVersion:</span> <span class="yaml-val">apps/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Deployment</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-val">web</span>
+  <span class="yaml-key">labels:</span>
+    <span class="yaml-key">app:</span> <span class="yaml-val">web</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">replicas:</span> <span class="yaml-val">4</span>
+  <span class="yaml-key">strategy:</span>
+    <span class="yaml-key">type:</span> <span class="yaml-val">RollingUpdate</span>       <span class="yaml-cmt"># the default strategy</span>
+    <span class="yaml-key">rollingUpdate:</span>
+      <span class="yaml-key">maxSurge:</span> <span class="yaml-val">1</span>            <span class="yaml-cmt"># up to 1 extra Pod above 4 (max 5 in total)</span>
+      <span class="yaml-key">maxUnavailable:</span> <span class="yaml-val">1</span>      <span class="yaml-cmt"># up to 1 Pod may be down (at least 3 available)</span>
+  <span class="yaml-key">selector:</span>
+    <span class="yaml-key">matchLabels:</span>
+      <span class="yaml-key">app:</span> <span class="yaml-val">web</span>
+  <span class="yaml-key">template:</span>
+    <span class="yaml-key">metadata:</span>
+      <span class="yaml-key">labels:</span>
+        <span class="yaml-key">app:</span> <span class="yaml-val">web</span>
+    <span class="yaml-key">spec:</span>
+      <span class="yaml-key">containers:</span>
+        - <span class="yaml-key">name:</span> <span class="yaml-val">web</span>
+          <span class="yaml-key">image:</span> <span class="yaml-val">nginx:1.26</span>       <span class="yaml-cmt"># change to nginx:1.27 to trigger the rollout</span>
+          <span class="yaml-key">ports:</span>
+            - <span class="yaml-key">containerPort:</span> <span class="yaml-val">80</span>
+          <span class="yaml-key">readinessProbe:</span>           <span class="yaml-cmt"># new Pod gets traffic only when ready</span>
+            <span class="yaml-key">httpGet:</span> { <span class="yaml-key">path:</span> <span class="yaml-val">/</span>, <span class="yaml-key">port:</span> <span class="yaml-val">80</span> }</code></pre>
+
+  <h2 style="color:#89b4fa">Try it</h2>
+<pre><code>kubectl apply -f web-deployment.yaml
+kubectl set image deployment/web web=nginx:1.27     <span class="yaml-cmt"># start the rolling update</span>
+kubectl rollout status deployment/web
+kubectl get rs                                       <span class="yaml-cmt"># old ReplicaSet scales down, new one scales up</span></code></pre>
+
+  <table>
+    <tr><th>Setting</th><th>In plain words (with 4 replicas)</th></tr>
+    <tr><td><code>maxSurge: 1</code></td><td>Kubernetes may create <span class="highlight">1 extra Pod</span> on top of the 4, so at most 5 run at the same time.</td></tr>
+    <tr><td><code>maxUnavailable: 1</code></td><td>At most <span class="highlight">1 Pod</span> may be unavailable or deleted at a time, so at least 3 keep serving.</td></tr>
+  </table>
+
+  <div class="keypoint">
+    <strong>To be sure of no downtime:</strong> add a <code>readinessProbe</code> and keep enough Pods available. For example <code>maxUnavailable: 0</code> with <code>maxSurge: 1</code> always keeps full capacity,
+    but needs spare room in the cluster for the extra Pod. The two values cannot both be 0.
+  </div>
+  <div class="footer">Kubernetes Concepts · Deployment Policies · 2 / 6</div>
+</div>
+
+<!-- SLIDE 3 -->
+<div class="slide">
+  <h1>RollingUpdate vs Recreate</h1>
+  <p class="subtitle">Choosing the right strategy for the application</p>
+
+  <table>
+    <tr><th>Aspect</th><th>RollingUpdate</th><th>Recreate</th></tr>
+    <tr><td>Downtime</td><td style="color:#a6e3a1;font-weight:600">No downtime</td><td style="color:#f38ba8;font-weight:600">Has downtime, between old stopping and new starting</td></tr>
+    <tr><td>Two versions at once</td><td>Yes, temporarily</td><td>Never</td></tr>
+    <tr><td>Extra resources</td><td>A few extra Pods (<code>maxSurge</code>)</td><td>None</td></tr>
+    <tr><td>Rollback</td><td>Gradual</td><td>Also a full restart</td></tr>
+    <tr><td>Best for</td><td>Stateless web / API services</td><td>Apps that cannot run two versions together (for example incompatible DB schema, or one writer on a volume)</td></tr>
+  </table>
+
+  <div class="cols" style="margin-top:22px">
+    <div class="card c-deny">
+      <h2>Rolling: requirement</h2>
+      <ul>
+        <li>The old and new version must work <span class="highlight">side by side</span>, including against the same database.</li>
+      </ul>
+    </div>
+    <div class="card c-open">
+      <h2>Recreate: trade-off</h2>
+      <ul>
+        <li>Simple and predictable, but the app is <span class="highlight">down</span> during the switch.</li>
+      </ul>
+    </div>
+  </div>
+
+<pre><code><span class="yaml-key">strategy:</span>
+  <span class="yaml-key">type:</span> <span class="yaml-val">Recreate</span>     <span class="yaml-cmt"># no rollingUpdate block allowed here</span></code></pre>
+  <div class="footer">Kubernetes Concepts · Deployment Policies · 3 / 6</div>
+</div>
+
+<!-- SLIDE 4 -->
+<div class="slide">
+  <h1>Safety Settings &amp; Rollback</h1>
+  <p class="subtitle">Make rollouts safe, and be able to go back</p>
+
+  <table>
+    <tr><th>Setting</th><th>What it does</th><th style="width:130px">Default</th></tr>
+    <tr><td><code>readinessProbe</code></td><td>A new Pod only receives traffic, and counts as available, once it passes. Without it, a rolling update can move on while the new Pod is not ready.</td><td>none</td></tr>
+    <tr><td><code>minReadySeconds</code></td><td>How long a new Pod must be ready, without crashing, before it counts as available.</td><td>0</td></tr>
+    <tr><td><code>progressDeadlineSeconds</code></td><td>How long to wait for progress before the rollout is reported as failed.</td><td>600</td></tr>
+    <tr><td><code>revisionHistoryLimit</code></td><td>How many old ReplicaSets are kept for rollback.</td><td>10</td></tr>
+  </table>
+
+  <h2 style="color:#89b4fa">Commands</h2>
+<pre><code>kubectl set image deployment/web web=myapp:2.0   <span class="yaml-cmt"># start a rollout</span>
+kubectl rollout status  deployment/web             <span class="yaml-cmt"># watch it</span>
+kubectl rollout history deployment/web             <span class="yaml-cmt"># list revisions</span>
+kubectl rollout undo    deployment/web             <span class="yaml-cmt"># back to the previous revision</span>
+kubectl rollout undo    deployment/web --to-revision=2
+kubectl rollout pause   deployment/web             <span class="yaml-cmt"># pause / resume (for batching changes)</span>
+kubectl rollout resume  deployment/web</code></pre>
+
+  <div class="keypoint">
+    <strong>Remember:</strong> a rollback is just scaling an <span class="highlight">old ReplicaSet</span> back up.
+    If <code>revisionHistoryLimit</code> is 0, there is nothing to roll back to.
+  </div>
+  <div class="footer">Kubernetes Concepts · Deployment Policies · 4 / 6</div>
+</div>
+
+<!-- SLIDE 5 -->
+<div class="slide">
+  <h1>Strategy 3: Blue/Green Deployment</h1>
+  <p class="subtitle">Run old and new versions side by side, then switch all traffic at once</p>
+
+  <div class="flow">
+    <div class="node" style="border-color:#89b4fa">🔵 Blue (v1, live)</div>
+    <span class="arrow-ok">⇠</span>
+    <div class="node">Service <code>web</code></div>
+    <span class="arrow-ok">⇢</span>
+    <div class="node" style="border-color:#a6e3a1">🟢 Green (v2, ready)</div>
+  </div>
+
+  <ul>
+    <li>Deploy the new version (<span class="highlight">green</span>) <span class="highlight">next to</span> the running one (<span class="highlight">blue</span>). Users still only reach blue.</li>
+    <li>Test green. When happy, change the Service <code>selector</code> to green: <span class="highlight">all traffic switches at once</span>.</li>
+    <li><span class="highlight">Rollback is instant:</span> point the selector back to blue. Delete blue later.</li>
+    <li>Cost: you need <span class="highlight">double the resources</span> while both run.</li>
+  </ul>
+
+<pre><code><span class="yaml-cmt"># Two Deployments: same app label, different version label</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Deployment</span>
+<span class="yaml-key">metadata:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">web-blue</span> }
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">replicas:</span> <span class="yaml-val">3</span>
+  <span class="yaml-key">selector:</span> { <span class="yaml-key">matchLabels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span>, <span class="yaml-key">version:</span> <span class="yaml-val">blue</span> } }
+  <span class="yaml-key">template:</span>
+    <span class="yaml-key">metadata:</span> { <span class="yaml-key">labels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span>, <span class="yaml-key">version:</span> <span class="yaml-val">blue</span> } }
+    <span class="yaml-key">spec:</span> { <span class="yaml-key">containers:</span> [ { <span class="yaml-key">name:</span> <span class="yaml-val">web</span>, <span class="yaml-key">image:</span> <span class="yaml-val">nginx:1.26</span> } ] }
+<span class="yaml-cmt"># web-green: identical, but name web-green, version: green, image nginx:1.27</span>
+---
+<span class="yaml-cmt"># One Service: selects blue today</span>
+<span class="yaml-key">apiVersion:</span> <span class="yaml-val">v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Service</span>
+<span class="yaml-key">metadata:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">web</span> }
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">selector:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span>, <span class="yaml-key">version:</span> <span class="yaml-val">blue</span> }   <span class="yaml-cmt"># switch to green here</span>
+  <span class="yaml-key">ports:</span> [ { <span class="yaml-key">port:</span> <span class="yaml-val">80</span> } ]</code></pre>
+
+<pre><code><span class="yaml-cmt"># switch to green (and back for rollback)</span>
+kubectl patch service web -p '{"spec":{"selector":{"app":"web","version":"green"}}}'
+kubectl patch service web -p '{"spec":{"selector":{"app":"web","version":"blue"}}}'</code></pre>
+  <div class="footer">Kubernetes Concepts · Deployment Policies · 5 / 6</div>
+</div>
+
+<!-- SLIDE 6 -->
+<div class="slide">
+  <h1>Strategy 4: Canary Deployment</h1>
+  <p class="subtitle">Send a small share of users to the new version first, then grow it</p>
+
+  <div class="flow">
+    <div class="node" style="border-color:#89b4fa">Stable v1 × 9 Pods</div>
+    <span class="arrow-ok">⇠ ~90%</span>
+    <div class="node">Service <code>web</code></div>
+    <span class="arrow-ok">~10% ⇢</span>
+    <div class="node" style="border-color:#f9e2af">🐤 Canary v2 × 1 Pod</div>
+  </div>
+
+  <ul>
+    <li>Run a <span class="highlight">few Pods</span> of the new version beside many Pods of the old version, behind the <span class="highlight">same Service</span>.</li>
+    <li>Watch errors and latency. If good, <span class="highlight">grow the new version</span>; if bad, <span class="highlight">remove the canary</span> and only a few users were affected.</li>
+    <li>The traffic share follows the <span class="highlight">Pod ratio</span> (1 of 10 Pods ≈ 10%). Exact percentages need an Ingress or service mesh.</li>
+  </ul>
+
+<pre><code><span class="yaml-cmt"># Stable: 9 Pods of v1. Canary: 1 Pod of v2. Each has its own "track" label.</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Deployment</span>
+<span class="yaml-key">metadata:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">web-stable</span> }
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">replicas:</span> <span class="yaml-val">9</span>
+  <span class="yaml-key">selector:</span> { <span class="yaml-key">matchLabels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span>, <span class="yaml-key">track:</span> <span class="yaml-val">stable</span> } }
+  <span class="yaml-key">template:</span>
+    <span class="yaml-key">metadata:</span> { <span class="yaml-key">labels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span>, <span class="yaml-key">track:</span> <span class="yaml-val">stable</span> } }
+    <span class="yaml-key">spec:</span> { <span class="yaml-key">containers:</span> [ { <span class="yaml-key">name:</span> <span class="yaml-val">web</span>, <span class="yaml-key">image:</span> <span class="yaml-val">nginx:1.26</span> } ] }
+---
+<span class="yaml-key">kind:</span> <span class="yaml-val">Deployment</span>
+<span class="yaml-key">metadata:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">web-canary</span> }
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">replicas:</span> <span class="yaml-val">1</span>
+  <span class="yaml-key">selector:</span> { <span class="yaml-key">matchLabels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span>, <span class="yaml-key">track:</span> <span class="yaml-val">canary</span> } }
+  <span class="yaml-key">template:</span>
+    <span class="yaml-key">metadata:</span> { <span class="yaml-key">labels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span>, <span class="yaml-key">track:</span> <span class="yaml-val">canary</span> } }
+    <span class="yaml-key">spec:</span> { <span class="yaml-key">containers:</span> [ { <span class="yaml-key">name:</span> <span class="yaml-val">web</span>, <span class="yaml-key">image:</span> <span class="yaml-val">nginx:1.27</span> } ] }
+---
+<span class="yaml-cmt"># The Service selects only app: web, so it sends traffic to BOTH Deployments</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Service</span>
+<span class="yaml-key">metadata:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">web</span> }
+<span class="yaml-key">spec:</span> { <span class="yaml-key">selector:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">web</span> }, <span class="yaml-key">ports:</span> [ { <span class="yaml-key">port:</span> <span class="yaml-val">80</span> } ] }</code></pre>
+
+<pre><code>kubectl scale deployment web-canary --replicas=3 ; kubectl scale deployment web-stable --replicas=7   <span class="yaml-cmt"># grow to ~30%</span>
+kubectl delete deployment web-canary                                                                      <span class="yaml-cmt"># rollback: remove the canary</span></code></pre>
+
+  <h2 style="color:#f9e2af">Which strategy when?</h2>
+  <table>
+    <tr><th>Strategy</th><th>Downtime</th><th>Rollback</th><th>Extra cost</th></tr>
+    <tr><td>Recreate</td><td style="color:#f38ba8">Yes</td><td>Redeploy old version</td><td>None</td></tr>
+    <tr><td>RollingUpdate</td><td style="color:#a6e3a1">No</td><td><code>kubectl rollout undo</code></td><td>Few extra Pods</td></tr>
+    <tr><td>Blue/Green</td><td style="color:#a6e3a1">No</td><td>Switch selector back (instant)</td><td>Double resources</td></tr>
+    <tr><td>Canary</td><td style="color:#a6e3a1">No</td><td>Delete the canary</td><td>A few extra Pods</td></tr>
+  </table>
+  <div class="footer">Kubernetes Concepts · Deployment Policies · 6 / 6</div>
+</div>
+
+</body>
+</html>

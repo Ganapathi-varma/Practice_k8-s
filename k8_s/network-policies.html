@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes: Network Policies</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    padding: 20px;
+  }
+  .slide {
+    width: 1000px;
+    min-height: 640px;
+    margin: 0 auto 40px;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px;
+    padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    border: 1px solid #3a3a52;
+  }
+  h1 {
+    font-size: 38px;
+    color: #89b4fa;
+    margin-bottom: 8px;
+    border-bottom: 3px solid #89b4fa;
+    padding-bottom: 12px;
+  }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 28px; }
+  h2 { font-size: 24px; margin: 22px 0 14px; }
+  .cols { display: flex; gap: 28px; }
+  .card {
+    flex: 1;
+    background: #313244;
+    border-radius: 12px;
+    padding: 24px;
+    border-top: 5px solid;
+  }
+  .c-open  { border-color: #f38ba8; }
+  .c-deny  { border-color: #a6e3a1; }
+  .c-in    { border-color: #89b4fa; }
+  .c-out   { border-color: #fab387; }
+  .c-open h2 { color: #f38ba8; }
+  .c-deny h2 { color: #a6e3a1; }
+  .c-in h2   { color: #89b4fa; }
+  .c-out h2  { color: #fab387; }
+  ul { list-style: none; }
+  li {
+    font-size: 16px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+    padding-left: 26px;
+    position: relative;
+  }
+  li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: #89b4fa;
+    font-weight: bold;
+  }
+  .highlight { color: #f9e2af; font-weight: 600; }
+  .k8s { color: #94e2d5; font-weight: 600; }
+  code {
+    background: #11111b;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 14px;
+    color: #a6e3a1;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 15px;
+  }
+  th, td {
+    border: 1px solid #45475a;
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #45475a; color: #cdd6f4; font-size: 16px; }
+  td:first-child { color: #94e2d5; font-weight: 600; width: 210px; }
+  .footer { margin-top: 24px; font-size: 14px; color: #6c7086; text-align: center; }
+  .keypoint {
+    background: #11111b;
+    border-left: 4px solid #f9e2af;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin-top: 20px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .keypoint.danger { border-left-color: #f38ba8; }
+  pre {
+    background: #11111b;
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-top: 10px;
+    overflow-x: auto;
+    border: 1px solid #313244;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: #cdd6f4;
+    font-size: 13.5px;
+    line-height: 1.6;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+  .yaml-key { color: #89b4fa; }
+  .yaml-val { color: #a6e3a1; }
+  .yaml-cmt { color: #6c7086; font-style: italic; }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 18px 0 6px;
+    font-size: 15px;
+  }
+  .node {
+    background: #313244;
+    border: 2px solid #89b4fa;
+    border-radius: 10px;
+    padding: 12px 20px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .node.blocked { border-color: #f38ba8; color: #f38ba8; }
+  .arrow-ok  { color: #a6e3a1; font-size: 26px; font-weight: bold; }
+  .arrow-no  { color: #f38ba8; font-size: 26px; font-weight: bold; }
+  .tag {
+    display: inline-block; background: #11111b; border: 1px solid #45475a;
+    border-radius: 14px; padding: 2px 12px; font-size: 14px; color: #f9e2af; margin: 2px 4px 2px 0;
+  }
+  ol.steps { list-style: none; counter-reset: s; }
+  ol.steps li { counter-increment: s; padding-left: 44px; }
+  ol.steps li::before {
+    content: counter(s); background: #89b4fa; color: #1e1e2e; font-weight: bold;
+    width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; top: 0; left: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1 -->
+<div class="slide">
+  <h1>Why Network Policies?</h1>
+  <p class="subtitle">The problem: by default, every Pod can talk to every other Pod</p>
+
+  <div class="cols">
+    <div class="card c-open">
+      <h2>🔓 Without Network Policies</h2>
+      <ul>
+        <li>Any other Pod can <span class="highlight">communicate with our application Pods</span>.</li>
+        <li>Pods from any namespace can reach the database.</li>
+        <li>One compromised Pod can <span class="highlight">reach everything</span>.</li>
+      </ul>
+    </div>
+    <div class="card c-deny">
+      <h2>🎯 What We Want</h2>
+      <ul>
+        <li>Only the <span class="highlight">frontend, backend and database</span> Pods talk to each other, in the intended direction.</li>
+        <li>Everything else is blocked.</li>
+        <li>This is exactly what <span class="k8s">Network Policies</span> are for.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="flow">
+    <div class="node">frontend</div><span class="arrow-ok">→</span>
+    <div class="node">backend</div><span class="arrow-ok">→</span>
+    <div class="node">database</div>
+    <span style="width:30px"></span>
+    <div class="node blocked">other Pods</div><span class="arrow-no">✕</span>
+    <div class="node">database</div>
+  </div>
+  <div class="footer">Kubernetes Concepts · Network Policies · 1 / 6</div>
+</div>
+
+<!-- SLIDE 2 -->
+<div class="slide">
+  <h1>What Is a Network Policy?</h1>
+  <p class="subtitle">Firewall rules for Pods</p>
+
+  <ul>
+    <li>Network policies in Kubernetes are like <span class="highlight">firewall rules for Pods</span>.</li>
+    <li>They control which Pods can communicate with each other, and with other <span class="highlight">network endpoints</span> (for example external services).</li>
+    <li>They are enforced <span class="highlight">at the network level</span> by a Kubernetes-compatible <span class="k8s">CNI</span> (Container Network Interface) plugin.</li>
+  </ul>
+
+  <h2 style="color:#89b4fa">CNI plugins that enforce policies</h2>
+  <div>
+    <span class="tag">Calico</span><span class="tag">Cilium</span><span class="tag">Weave Net</span>
+  </div>
+
+  <div class="keypoint">
+    <strong>In our project we only use Calico.</strong>
+    A NetworkPolicy object is only enforced if the cluster's CNI plugin supports it.
+    Otherwise it is accepted but <span class="highlight">has no effect</span>.
+  </div>
+  <div class="footer">Kubernetes Concepts · Network Policies · 2 / 6</div>
+</div>
+
+<!-- SLIDE 3 -->
+<div class="slide">
+  <h1>Order of Evaluation</h1>
+  <p class="subtitle">How Kubernetes decides whether traffic is allowed</p>
+
+  <div class="cols">
+    <div class="card c-in" style="flex:1.1">
+      <h2>Rules</h2>
+      <ol class="steps">
+        <li>A Pod with <span class="highlight">no policy</span>: all traffic is allowed.</li>
+        <li>A Pod selected by <span class="highlight">one or more policies</span>: only traffic that a policy allows can pass. Everything else is blocked.</li>
+        <li>You can create <span class="highlight">multiple policies</span> for the same Pod. Their allow rules are added together.</li>
+      </ol>
+    </div>
+    <div class="card c-out" style="flex:0.9">
+      <h2>Good to know</h2>
+      <ul>
+        <li>Policies only <span class="highlight">allow</span>. There is no "deny" rule.</li>
+        <li>Policies are <span class="highlight">namespaced</span>.</li>
+        <li>Ingress and egress are isolated separately.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer">Kubernetes Concepts · Network Policies · 3 / 6</div>
+</div>
+
+<!-- SLIDE 4 -->
+<div class="slide">
+  <h1>Technical Terms to Remember</h1>
+  <p class="subtitle">The building blocks of every policy</p>
+
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>Ingress rule</td><td>Who can <span class="highlight">come into</span> the Pod.</td></tr>
+    <tr><td>Egress rule</td><td>Where the Pod can <span class="highlight">go out</span> to.</td></tr>
+    <tr><td><code>podSelector</code></td><td>The <span class="highlight">target Pods</span> the policy applies to (chosen by label). Inside <code>from</code>/<code>to</code> it selects allowed peer Pods.</td></tr>
+    <tr><td><code>namespaceSelector</code></td><td>Limits traffic by <span class="highlight">namespace</span>.</td></tr>
+    <tr><td><code>ipBlock</code></td><td>Allows an <span class="highlight">IP range</span> (CIDR), for traffic outside the cluster. Parts of the range can be excluded with <code>except</code>.</td></tr>
+  </table>
+
+  <div class="keypoint">
+    <strong>Note:</strong> <code>ipBlock</code> only <em>allows</em> a range. Anything not allowed by a policy is already blocked once a Pod is selected.
+  </div>
+  <div class="footer">Kubernetes Concepts · Network Policies · 4 / 6</div>
+</div>
+
+<!-- SLIDE 5 -->
+<div class="slide">
+  <h1>Examples</h1>
+  <p class="subtitle">Start by denying everything, then open only what is needed</p>
+
+  <h2 style="color:#f38ba8">1. Deny all traffic (ingress and egress) in a namespace</h2>
+<pre><code><span class="yaml-cmt"># default-deny-all.yaml</span>
+<span class="yaml-key">apiVersion:</span> <span class="yaml-val">networking.k8s.io/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">NetworkPolicy</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-val">default-deny-all</span>
+  <span class="yaml-key">namespace:</span> <span class="yaml-val">default</span>      <span class="yaml-cmt"># change to your namespace</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">podSelector:</span> {}           <span class="yaml-cmt"># applies to all Pods in the namespace</span>
+  <span class="yaml-key">policyTypes:</span>
+    - <span class="yaml-val">Ingress</span>               <span class="yaml-cmt"># block all incoming traffic</span>
+    - <span class="yaml-val">Egress</span>                <span class="yaml-cmt"># block all outgoing traffic (this also blocks DNS)</span></code></pre>
+  <div class="keypoint danger" style="margin-top:12px">
+    Apply with <code>kubectl apply -f default-deny-all.yaml</code>, check with <code>kubectl get netpol</code>.
+    Blocking egress also blocks <span class="highlight">DNS</span>: add an allow rule for port 53 to CoreDNS, or remove <code>Egress</code> to block ingress only.
+  </div>
+
+  <h2 style="color:#a6e3a1">2. Allow only frontend → backend on port 8080</h2>
+<pre><code><span class="yaml-key">apiVersion:</span> <span class="yaml-val">networking.k8s.io/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">NetworkPolicy</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-val">allow-frontend-to-backend</span>
+  <span class="yaml-key">namespace:</span> <span class="yaml-val">prod</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">podSelector:</span>
+    <span class="yaml-key">matchLabels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">backend</span> }
+  <span class="yaml-key">policyTypes:</span> [<span class="yaml-val">Ingress</span>]
+  <span class="yaml-key">ingress:</span>
+    - <span class="yaml-key">from:</span>
+        - <span class="yaml-key">podSelector:</span>
+            <span class="yaml-key">matchLabels:</span> { <span class="yaml-key">app:</span> <span class="yaml-val">frontend</span> }
+      <span class="yaml-key">ports:</span>
+        - { <span class="yaml-key">protocol:</span> <span class="yaml-val">TCP</span>, <span class="yaml-key">port:</span> <span class="yaml-val">8080</span> }</code></pre>
+  <div class="footer">Kubernetes Concepts · Network Policies · 5 / 6</div>
+</div>
+
+<!-- SLIDE 6 -->
+<div class="slide">
+  <h1>Common Gotchas</h1>
+  <p class="subtitle">Where network policies usually go wrong</p>
+
+  <table>
+    <tr><th>Gotcha</th><th>Explanation</th></tr>
+    <tr><td>Blocked DNS</td><td>A default-deny <span class="highlight">egress</span> policy also blocks DNS. Allow egress to the cluster DNS (<code>kube-dns</code> / CoreDNS) on port 53, UDP and TCP.</td></tr>
+    <tr><td>AND vs OR in <code>from</code></td><td><code>podSelector</code> and <code>namespaceSelector</code> in the <span class="highlight">same</span> list item mean AND. As <span class="highlight">separate</span> items they mean OR. A common cause of rules that are too open.</td></tr>
+    <tr><td>Return traffic</td><td>Replies to allowed connections are allowed automatically. You only write rules for the direction that starts the connection.</td></tr>
+    <tr><td>Selecting namespaces</td><td><code>namespaceSelector</code> matches namespace <span class="highlight">labels</span>. The label <code>kubernetes.io/metadata.name</code> is set automatically.</td></tr>
+    <tr><td>No effect</td><td>Check that the CNI plugin enforces NetworkPolicy. Test with a Pod that should be blocked.</td></tr>
+  </table>
+
+  <div class="keypoint">
+    <strong>Recommended approach:</strong> apply a <span class="highlight">default-deny</span> policy in each namespace,
+    then add one small allow policy per connection (for example frontend → backend, backend → database, all → DNS).
+  </div>
+  <div class="footer">Kubernetes Concepts · Network Policies · 6 / 6</div>
+</div>
+
+</body>
+</html>

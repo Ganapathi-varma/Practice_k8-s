@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes: Probes</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    padding: 20px;
+  }
+  .slide {
+    width: 1000px;
+    min-height: 640px;
+    margin: 0 auto 40px;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px;
+    padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    border: 1px solid #3a3a52;
+  }
+  h1 {
+    font-size: 38px;
+    color: #89b4fa;
+    margin-bottom: 8px;
+    border-bottom: 3px solid #89b4fa;
+    padding-bottom: 12px;
+  }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 28px; }
+  h2 { font-size: 24px; margin: 22px 0 14px; }
+  .cols { display: flex; gap: 28px; }
+  .card {
+    flex: 1;
+    background: #313244;
+    border-radius: 12px;
+    padding: 24px;
+    border-top: 5px solid;
+  }
+  .c-open  { border-color: #f38ba8; }
+  .c-deny  { border-color: #a6e3a1; }
+  .c-in    { border-color: #89b4fa; }
+  .c-out   { border-color: #fab387; }
+  .c-open h2 { color: #f38ba8; }
+  .c-deny h2 { color: #a6e3a1; }
+  .c-in h2   { color: #89b4fa; }
+  .c-out h2  { color: #fab387; }
+  ul { list-style: none; }
+  li {
+    font-size: 16px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+    padding-left: 26px;
+    position: relative;
+  }
+  li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: #89b4fa;
+    font-weight: bold;
+  }
+  .highlight { color: #f9e2af; font-weight: 600; }
+  .k8s { color: #94e2d5; font-weight: 600; }
+  code {
+    background: #11111b;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 14px;
+    color: #a6e3a1;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 15px;
+  }
+  th, td {
+    border: 1px solid #45475a;
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #45475a; color: #cdd6f4; font-size: 16px; }
+  td:first-child { color: #94e2d5; font-weight: 600; width: 210px; }
+  .footer { margin-top: 24px; font-size: 14px; color: #6c7086; text-align: center; }
+  .keypoint {
+    background: #11111b;
+    border-left: 4px solid #f9e2af;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin-top: 20px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .keypoint.danger { border-left-color: #f38ba8; }
+  pre {
+    background: #11111b;
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-top: 10px;
+    overflow-x: auto;
+    border: 1px solid #313244;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: #cdd6f4;
+    font-size: 13.5px;
+    line-height: 1.6;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+  .yaml-key { color: #89b4fa; }
+  .yaml-val { color: #a6e3a1; }
+  .yaml-cmt { color: #6c7086; font-style: italic; }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 18px 0 6px;
+    font-size: 15px;
+  }
+  .node {
+    background: #313244;
+    border: 2px solid #89b4fa;
+    border-radius: 10px;
+    padding: 12px 20px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .node.blocked { border-color: #f38ba8; color: #f38ba8; }
+  .arrow-ok  { color: #a6e3a1; font-size: 26px; font-weight: bold; }
+  .arrow-no  { color: #f38ba8; font-size: 26px; font-weight: bold; }
+  .tag {
+    display: inline-block; background: #11111b; border: 1px solid #45475a;
+    border-radius: 14px; padding: 2px 12px; font-size: 14px; color: #f9e2af; margin: 2px 4px 2px 0;
+  }
+  ol.steps { list-style: none; counter-reset: s; }
+  ol.steps li { counter-increment: s; padding-left: 44px; }
+  ol.steps li::before {
+    content: counter(s); background: #89b4fa; color: #1e1e2e; font-weight: bold;
+    width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; top: 0; left: 0;
+  }
+  .path-pill { display:inline-block; background:#11111b; border:1px solid #45475a; border-radius:6px; padding:3px 10px; font-family:Consolas,monospace; font-size:14px; color:#a6e3a1; margin:2px; }
+  .tcard { flex:1; background:#313244; border-radius:12px; padding:20px; border-top:5px solid; }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1 -->
+<div class="slide">
+  <h1>What Are Probes?</h1>
+  <p class="subtitle">Container health checks: is it running, is it ready, has it started?</p>
+
+  <ul>
+    <li>Probes are like <span class="highlight">container health checks</span>.</li>
+    <li>They are used to determine the <span class="highlight">health and readiness</span> of containers running within Pods.</li>
+    <li>The <span class="k8s">kubelet</span> runs the probe on the container and acts on the result.</li>
+  </ul>
+
+  <h2 style="color:#f9e2af">The 3 types of probes</h2>
+  <table>
+    <tr><th style="width:170px">Probe</th><th>Question it answers</th><th style="width:330px">If it fails</th></tr>
+    <tr><td>1. Readiness</td><td>Is the container <span class="highlight">ready to receive traffic</span>?</td><td>Pod's IP is <span class="highlight">removed from the Service endpoints</span>. No restart.</td></tr>
+    <tr><td>2. Liveness</td><td>Is the container <span class="highlight">still running and responding</span>?</td><td>The container is <span class="highlight">restarted</span> by the kubelet.</td></tr>
+    <tr><td>3. Startup</td><td>Has the application <span class="highlight">started successfully</span>?</td><td>The container is killed and restarted. Until it passes, liveness and readiness probes are <span class="highlight">held back</span>.</td></tr>
+  </table>
+
+  <div class="flow">
+    <div class="node" style="border-color:#f9e2af">Startup</div><span class="arrow-ok">→</span>
+    <div class="node" style="border-color:#f38ba8">Liveness</div><span style="color:#a6adc8">+</span>
+    <div class="node" style="border-color:#a6e3a1">Readiness</div><span class="arrow-ok">→</span>
+    <div class="node">Receives traffic</div>
+  </div>
+  <div class="footer">Kubernetes Concepts · Probes · 1 / 6</div>
+</div>
+
+<!-- SLIDE 2 -->
+<div class="slide">
+  <h1>Readiness Probe</h1>
+  <p class="subtitle">"Can this Pod take traffic right now?"</p>
+
+  <div class="cols">
+    <div class="card c-deny">
+      <h2>✅ Passes</h2>
+      <ul>
+        <li>The Pod's IP is <span class="highlight">in the Service endpoint list</span>.</li>
+        <li>The Service sends it traffic.</li>
+      </ul>
+    </div>
+    <div class="card c-open">
+      <h2>❌ Fails</h2>
+      <ul>
+        <li>Kubernetes <span class="highlight">removes the Pod's IP</span> from the Service endpoints.</li>
+        <li>The container is <span class="highlight">not restarted</span>; it just stops getting traffic.</li>
+        <li>When the probe passes again, it is added back.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 style="color:#a6e3a1">Use it for</h2>
+  <ul>
+    <li>Apps that need time to warm up (load cache, connect to a database).</li>
+    <li>Temporarily busy Pods that should stop receiving requests.</li>
+    <li><span class="highlight">Rolling updates:</span> a new Pod counts as available only when ready, which gives no downtime.</li>
+  </ul>
+
+<pre><code><span class="yaml-key">readinessProbe:</span>
+  <span class="yaml-key">httpGet:</span>
+    <span class="yaml-key">path:</span> <span class="yaml-val">/ready</span>
+    <span class="yaml-key">port:</span> <span class="yaml-val">8080</span>
+  <span class="yaml-key">initialDelaySeconds:</span> <span class="yaml-val">5</span>
+  <span class="yaml-key">periodSeconds:</span> <span class="yaml-val">10</span></code></pre>
+  <div class="footer">Kubernetes Concepts · Probes · 2 / 6</div>
+</div>
+
+<!-- SLIDE 3 -->
+<div class="slide">
+  <h1>Liveness &amp; Startup Probes</h1>
+  <p class="subtitle">Restart a stuck container, and give slow apps time to start</p>
+
+  <div class="cols">
+    <div class="card c-out">
+      <h2>💓 Liveness probe</h2>
+      <ul>
+        <li>Determines whether the container is <span class="highlight">still running and responding</span> to requests.</li>
+        <li>Catches apps that are alive but <span class="highlight">stuck</span> (deadlock, hang).</li>
+        <li>On failure the kubelet <span class="highlight">restarts the container</span>.</li>
+      </ul>
+    </div>
+    <div class="card c-in">
+      <h2>🚀 Startup probe</h2>
+      <ul>
+        <li>Determines whether the application <span class="highlight">has started successfully</span>.</li>
+        <li><span class="highlight">Delays</span> the liveness and readiness probes until the app is ready to handle traffic.</li>
+        <li>Stops a slow-starting app from being killed too early.</li>
+      </ul>
+    </div>
+  </div>
+
+<pre><code><span class="yaml-key">startupProbe:</span>                  <span class="yaml-cmt"># slow app: allow up to 30 x 10 s = 300 s to start</span>
+  <span class="yaml-key">httpGet:</span> { <span class="yaml-key">path:</span> <span class="yaml-val">/healthz</span>, <span class="yaml-key">port:</span> <span class="yaml-val">8080</span> }
+  <span class="yaml-key">failureThreshold:</span> <span class="yaml-val">30</span>
+  <span class="yaml-key">periodSeconds:</span> <span class="yaml-val">10</span>
+<span class="yaml-key">livenessProbe:</span>                   <span class="yaml-cmt"># runs only after the startup probe has passed</span>
+  <span class="yaml-key">httpGet:</span> { <span class="yaml-key">path:</span> <span class="yaml-val">/healthz</span>, <span class="yaml-key">port:</span> <span class="yaml-val">8080</span> }
+  <span class="yaml-key">periodSeconds:</span> <span class="yaml-val">10</span>
+  <span class="yaml-key">failureThreshold:</span> <span class="yaml-val">3</span></code></pre>
+
+  <div class="keypoint">
+    Without a startup probe, a slow app can fail its <span class="highlight">liveness</span> probe while it is still starting,
+    get restarted, and never come up (a restart loop).
+  </div>
+  <div class="footer">Kubernetes Concepts · Probes · 3 / 6</div>
+</div>
+
+<!-- SLIDE 4 -->
+<div class="slide">
+  <h1>Difference Between the 3 Probes</h1>
+  <p class="subtitle">Readiness vs liveness vs startup, side by side</p>
+
+  <table>
+    <tr><th style="width:150px">Aspect</th><th style="color:#a6e3a1">Readiness</th><th style="color:#f38ba8">Liveness</th><th style="color:#f9e2af">Startup</th></tr>
+    <tr><td>Question</td><td>Can it take traffic <span class="highlight">now</span>?</td><td>Is it <span class="highlight">still alive</span> and responding?</td><td>Has it <span class="highlight">finished starting</span>?</td></tr>
+    <tr><td>When it runs</td><td>For the whole life of the container (after startup passes)</td><td>For the whole life of the container (after startup passes)</td><td>Only at the beginning, until it passes once</td></tr>
+    <tr><td>On failure</td><td>Pod's IP is <span class="highlight">removed from Service endpoints</span></td><td>Container is <span class="highlight">restarted</span></td><td>Container is <span class="highlight">killed and restarted</span></td></tr>
+    <tr><td>Restarts the container?</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Affects traffic?</td><td>Yes, stops it</td><td>Indirectly, through the restart</td><td>Not ready until it passes</td></tr>
+    <tr><td>Typical use</td><td>Warm-up, temporary overload, rolling updates</td><td>Detect hangs and deadlocks</td><td>Slow-starting apps (large cache, migrations)</td></tr>
+    <tr><td>If you skip it</td><td>Traffic reaches Pods that are not ready</td><td>A stuck container is never restarted</td><td>Slow apps may be restarted by liveness before they start</td></tr>
+  </table>
+
+  <div class="keypoint">
+    <strong>Easy way to remember:</strong> <span class="highlight">Startup</span> = "has it opened yet?" ·
+    <span class="highlight">Liveness</span> = "is it still alive? if not, restart it" ·
+    <span class="highlight">Readiness</span> = "is it free to serve right now? if not, stop sending traffic".
+  </div>
+  <div class="footer">Kubernetes Concepts · Probes · 4 / 6</div>
+</div>
+
+<!-- SLIDE 5 -->
+<div class="slide">
+  <h1>How Probes Check &amp; Their Settings</h1>
+  <p class="subtitle">Four check methods, five tuning fields</p>
+
+  <table>
+    <tr><th style="width:170px">Method</th><th>What the kubelet does</th></tr>
+    <tr><td><code>httpGet</code></td><td>Sends an HTTP GET. A status of 200–399 means success.</td></tr>
+    <tr><td><code>tcpSocket</code></td><td>Tries to open a TCP connection to the port. Connected = success.</td></tr>
+    <tr><td><code>exec</code></td><td>Runs a command inside the container. Exit code 0 = success.</td></tr>
+    <tr><td><code>grpc</code></td><td>Calls the gRPC health-check service.</td></tr>
+  </table>
+
+  <table style="margin-top:18px">
+    <tr><th style="width:230px">Field</th><th>Meaning</th><th style="width:100px">Default</th></tr>
+    <tr><td><code>initialDelaySeconds</code></td><td>Wait before the first probe.</td><td>0</td></tr>
+    <tr><td><code>periodSeconds</code></td><td>How often to probe.</td><td>10</td></tr>
+    <tr><td><code>timeoutSeconds</code></td><td>How long to wait for an answer.</td><td>1</td></tr>
+    <tr><td><code>successThreshold</code></td><td>Passes in a row needed to count as healthy again.</td><td>1</td></tr>
+    <tr><td><code>failureThreshold</code></td><td>Failures in a row before Kubernetes acts.</td><td>3</td></tr>
+  </table>
+
+<pre><code><span class="yaml-key">exec:</span>
+  <span class="yaml-key">command:</span> [<span class="yaml-val">"sh"</span>, <span class="yaml-val">"-c"</span>, <span class="yaml-val">"pg_isready -U postgres"</span>]   <span class="yaml-cmt"># example for a database container</span></code></pre>
+  <div class="footer">Kubernetes Concepts · Probes · 5 / 6</div>
+</div>
+
+<!-- SLIDE 6 -->
+<div class="slide">
+  <h1>Putting It Together</h1>
+  <p class="subtitle">A full container spec and common mistakes</p>
+
+<pre><code><span class="yaml-key">containers:</span>
+  - <span class="yaml-key">name:</span> <span class="yaml-val">web</span>
+    <span class="yaml-key">image:</span> <span class="yaml-val">myapp:1.0</span>
+    <span class="yaml-key">ports:</span> [ { <span class="yaml-key">containerPort:</span> <span class="yaml-val">8080</span> } ]
+    <span class="yaml-key">startupProbe:</span>   { <span class="yaml-key">httpGet:</span> { <span class="yaml-key">path:</span> <span class="yaml-val">/healthz</span>, <span class="yaml-key">port:</span> <span class="yaml-val">8080</span> }, <span class="yaml-key">failureThreshold:</span> <span class="yaml-val">30</span>, <span class="yaml-key">periodSeconds:</span> <span class="yaml-val">10</span> }
+    <span class="yaml-key">livenessProbe:</span>  { <span class="yaml-key">httpGet:</span> { <span class="yaml-key">path:</span> <span class="yaml-val">/healthz</span>, <span class="yaml-key">port:</span> <span class="yaml-val">8080</span> }, <span class="yaml-key">periodSeconds:</span> <span class="yaml-val">10</span> }
+    <span class="yaml-key">readinessProbe:</span> { <span class="yaml-key">httpGet:</span> { <span class="yaml-key">path:</span> <span class="yaml-val">/ready</span>,   <span class="yaml-key">port:</span> <span class="yaml-val">8080</span> }, <span class="yaml-key">periodSeconds:</span> <span class="yaml-val">5</span> }</code></pre>
+
+  <table style="margin-top:18px">
+    <tr><th style="width:250px">Mistake</th><th>Why it hurts</th></tr>
+    <tr><td>Liveness check calls an external database</td><td>If the database is down, every Pod is restarted for nothing. Keep liveness about the container itself.</td></tr>
+    <tr><td>Liveness too strict or too fast</td><td>A slow but healthy app is restarted in a loop. Use a startup probe or a larger <code>failureThreshold</code>.</td></tr>
+    <tr><td>No readiness probe</td><td>Traffic reaches Pods that are not ready, and rolling updates can cause errors.</td></tr>
+  </table>
+
+<pre><code>kubectl describe pod &lt;pod&gt;        <span class="yaml-cmt"># shows probe settings and "Unhealthy" events</span>
+kubectl get endpoints &lt;service&gt;    <span class="yaml-cmt"># Pods that fail readiness are missing here</span></code></pre>
+  <div class="footer">Kubernetes Concepts · Probes · 6 / 6</div>
+</div>
+
+</body>
+</html>

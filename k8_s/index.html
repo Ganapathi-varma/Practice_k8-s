@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes Concept Slides</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    padding: 20px;
+  }
+  .slide {
+    max-width: 1000px;
+    margin: 0 auto;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px;
+    padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    border: 1px solid #3a3a52;
+  }
+  h1 {
+    font-size: 38px;
+    color: #89b4fa;
+    margin-bottom: 8px;
+    border-bottom: 3px solid #89b4fa;
+    padding-bottom: 12px;
+  }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 28px; }
+  .start {
+    display: inline-block;
+    background: #89b4fa;
+    color: #1e1e2e;
+    font-weight: 600;
+    padding: 12px 24px;
+    border-radius: 8px;
+    text-decoration: none;
+    margin-bottom: 28px;
+  }
+  .start:hover, .start:focus { background: #b4d0ff; }
+  ol { list-style: none; counter-reset: step; }
+  li { counter-increment: step; margin-bottom: 12px; }
+  li a {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: #313244;
+    border: 1px solid #3a3a52;
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: #e0e0e0;
+    text-decoration: none;
+  }
+  li a::before {
+    content: counter(step);
+    min-width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #89b4fa;
+    color: #1e1e2e;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  li a:hover, li a:focus { border-color: #89b4fa; background: #3a3a52; }
+  .title { font-size: 18px; font-weight: 600; }
+  .desc { font-size: 14px; color: #a6adc8; }
+  .next { margin-left: auto; color: #89b4fa; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main class="slide">
+  <h1>Kubernetes Concept Slides</h1>
+  <p class="subtitle">Follow the pages in order. Each card links to the next topic.</p>
+
+  <a class="start" href="namespace.html">Start with Namespaces &rarr;</a>
+
+  <ol>
+    <li><a href="namespace.html"><span><span class="title">Namespaces</span><br><span class="desc">Logical isolation inside a cluster</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="configmaps-and-secrets.html"><span><span class="title">ConfigMaps and Secrets</span><br><span class="desc">Configuration and sensitive data for Pods</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="deployment-policies.html"><span><span class="title">Deployment Policies</span><br><span class="desc">Rolling, recreate and release strategies</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="probes.html"><span><span class="title">Probes</span><br><span class="desc">Liveness, readiness and startup checks</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="resource-quota.html"><span><span class="title">Resource Quota</span><br><span class="desc">Limiting resources per namespace</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="daemonset.html"><span><span class="title">DaemonSets</span><br><span class="desc">One Pod per node</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="stateful-vs-stateless.html"><span><span class="title">Stateful vs Stateless</span><br><span class="desc">Choosing the right workload type</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="k8-s-volumes.html"><span><span class="title">Volumes</span><br><span class="desc">Persistent and ephemeral storage</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="ingress.html"><span><span class="title">Ingress</span><br><span class="desc">External HTTP(S) routing</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="network-policies.html"><span><span class="title">Network Policies</span><br><span class="desc">Controlling Pod-to-Pod traffic</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="affinity-taints-jobs.html"><span><span class="title">Affinity, Taints and Jobs</span><br><span class="desc">Scheduling control and batch workloads</span></span><span class="next">Open &rarr;</span></a></li>
+    <li><a href="projects.html"><span><span class="title">Projects</span><br><span class="desc">Putting the concepts together</span></span><span class="next">Open &rarr;</span></a></li>
+  </ol>
+</main>
+</body>
+</html>

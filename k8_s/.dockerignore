@@ -1,0 +1,7 @@
+# Keep the build context small — only HTML is needed
+Dockerfile
+.dockerignore
+*.md
+.git
+.gitignore
+.DS_Store

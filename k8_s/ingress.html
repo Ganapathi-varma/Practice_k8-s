@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kubernetes: Ingress</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1e1e2e;
+    color: #e0e0e0;
+    padding: 20px;
+  }
+  .slide {
+    width: 1000px;
+    min-height: 640px;
+    margin: 0 auto 40px;
+    background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+    border-radius: 16px;
+    padding: 45px 55px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    border: 1px solid #3a3a52;
+  }
+  h1 {
+    font-size: 38px;
+    color: #89b4fa;
+    margin-bottom: 8px;
+    border-bottom: 3px solid #89b4fa;
+    padding-bottom: 12px;
+  }
+  .subtitle { font-size: 17px; color: #a6adc8; margin-bottom: 28px; }
+  h2 { font-size: 24px; margin: 22px 0 14px; }
+  .cols { display: flex; gap: 28px; }
+  .card {
+    flex: 1;
+    background: #313244;
+    border-radius: 12px;
+    padding: 24px;
+    border-top: 5px solid;
+  }
+  .c-open  { border-color: #f38ba8; }
+  .c-deny  { border-color: #a6e3a1; }
+  .c-in    { border-color: #89b4fa; }
+  .c-out   { border-color: #fab387; }
+  .c-open h2 { color: #f38ba8; }
+  .c-deny h2 { color: #a6e3a1; }
+  .c-in h2   { color: #89b4fa; }
+  .c-out h2  { color: #fab387; }
+  ul { list-style: none; }
+  li {
+    font-size: 16px;
+    line-height: 1.7;
+    margin-bottom: 12px;
+    padding-left: 26px;
+    position: relative;
+  }
+  li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: #89b4fa;
+    font-weight: bold;
+  }
+  .highlight { color: #f9e2af; font-weight: 600; }
+  .k8s { color: #94e2d5; font-weight: 600; }
+  code {
+    background: #11111b;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 14px;
+    color: #a6e3a1;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 15px;
+  }
+  th, td {
+    border: 1px solid #45475a;
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #45475a; color: #cdd6f4; font-size: 16px; }
+  td:first-child { color: #94e2d5; font-weight: 600; width: 210px; }
+  .footer { margin-top: 24px; font-size: 14px; color: #6c7086; text-align: center; }
+  .keypoint {
+    background: #11111b;
+    border-left: 4px solid #f9e2af;
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin-top: 20px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .keypoint.danger { border-left-color: #f38ba8; }
+  pre {
+    background: #11111b;
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-top: 10px;
+    overflow-x: auto;
+    border: 1px solid #313244;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    color: #cdd6f4;
+    font-size: 13.5px;
+    line-height: 1.6;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+  .yaml-key { color: #89b4fa; }
+  .yaml-val { color: #a6e3a1; }
+  .yaml-cmt { color: #6c7086; font-style: italic; }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 18px 0 6px;
+    font-size: 15px;
+  }
+  .node {
+    background: #313244;
+    border: 2px solid #89b4fa;
+    border-radius: 10px;
+    padding: 12px 20px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .node.blocked { border-color: #f38ba8; color: #f38ba8; }
+  .arrow-ok  { color: #a6e3a1; font-size: 26px; font-weight: bold; }
+  .arrow-no  { color: #f38ba8; font-size: 26px; font-weight: bold; }
+  .tag {
+    display: inline-block; background: #11111b; border: 1px solid #45475a;
+    border-radius: 14px; padding: 2px 12px; font-size: 14px; color: #f9e2af; margin: 2px 4px 2px 0;
+  }
+  ol.steps { list-style: none; counter-reset: s; }
+  ol.steps li { counter-increment: s; padding-left: 44px; }
+  ol.steps li::before {
+    content: counter(s); background: #89b4fa; color: #1e1e2e; font-weight: bold;
+    width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; top: 0; left: 0;
+  }
+  .path-pill { display:inline-block; background:#11111b; border:1px solid #45475a; border-radius:6px; padding:3px 10px; font-family:Consolas,monospace; font-size:14px; color:#a6e3a1; margin:2px; }
+  .tcard { flex:1; background:#313244; border-radius:12px; padding:20px; border-top:5px solid; }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1 -->
+<div class="slide">
+  <h1>What Is an Ingress?</h1>
+  <p class="subtitle">One entry point that routes outside HTTP/HTTPS traffic to the right Service</p>
+
+  <ul>
+    <li>An <span class="k8s">Ingress</span> holds <span class="highlight">routing rules</span>: which URL or host name goes to which Service.</li>
+    <li>It replaces having one <code>LoadBalancer</code> (and one public IP) per Service.</li>
+    <li>An Ingress does nothing alone. An <span class="highlight">Ingress Controller</span> (for example NGINX) must be installed to apply the rules.</li>
+  </ul>
+
+  <div class="flow">
+    <div class="node">Client</div><span class="arrow-ok">→</span>
+    <div class="node" style="border-color:#f9e2af">Ingress Controller<br><small>(applies the rules)</small></div><span class="arrow-ok">→</span>
+    <div class="node">Service</div><span class="arrow-ok">→</span>
+    <div class="node">Pods</div>
+  </div>
+
+  <div class="keypoint">
+    Two ways to route: by the <span class="highlight">URL path</span> (<code>/shop</code>, <code>/blog</code>) or by the <span class="highlight">host name</span>
+    (<code>shop.example.com</code>, <code>blog.example.com</code>). Slides 2–5 compare them.
+  </div>
+  <div class="footer">Kubernetes Concepts · Ingress · 1 / 5</div>
+</div>
+
+<!-- SLIDE 2 -->
+<div class="slide">
+  <h1>Types of Routing</h1>
+  <p class="subtitle">Path-based vs host-based: the difference in one picture</p>
+
+  <div class="cols">
+    <div class="tcard" style="border-color:#89b4fa">
+      <h2 style="color:#89b4fa;margin-top:0">🛣️ Path-based</h2>
+      <p style="font-size:15px;margin-bottom:10px">One host name, different <span class="highlight">paths</span></p>
+      <div style="text-align:center;font-size:14px;line-height:2">
+        <span class="path-pill">example.com<b>/shop</b></span> → <b>shop-svc</b><br>
+        <span class="path-pill">example.com<b>/blog</b></span> → <b>blog-svc</b><br>
+        <span class="path-pill">example.com<b>/api</b></span> → <b>api-svc</b>
+      </div>
+    </div>
+    <div class="tcard" style="border-color:#a6e3a1">
+      <h2 style="color:#a6e3a1;margin-top:0">🌐 Host-based</h2>
+      <p style="font-size:15px;margin-bottom:10px">Different host names (<span class="highlight">subdomains</span>)</p>
+      <div style="text-align:center;font-size:14px;line-height:2">
+        <span class="path-pill"><b>shop</b>.example.com</span> → <b>shop-svc</b><br>
+        <span class="path-pill"><b>blog</b>.example.com</span> → <b>blog-svc</b><br>
+        <span class="path-pill"><b>api</b>.example.com</span> → <b>api-svc</b>
+      </div>
+    </div>
+  </div>
+
+  <table style="margin-top:22px">
+    <tr><th style="width:190px">Aspect</th><th>Path-based</th><th>Host-based</th></tr>
+    <tr><td>Decided by</td><td>The URL path after the host</td><td>The host name (Host header)</td></tr>
+    <tr><td>DNS records</td><td>One name, one record</td><td>One record per host name (or a wildcard)</td></tr>
+    <tr><td>Certificate</td><td>One certificate</td><td>One per host, or a wildcard certificate</td></tr>
+    <tr><td>Typical use</td><td>Parts of one site or API</td><td>Separate apps or teams</td></tr>
+  </table>
+  <div class="footer">Kubernetes Concepts · Ingress · 2 / 5</div>
+</div>
+
+<!-- SLIDE 3 -->
+<div class="slide">
+  <h1>Path-Based Routing</h1>
+  <p class="subtitle">One host, several paths, each going to its own Service</p>
+
+<pre><code><span class="yaml-key">apiVersion:</span> <span class="yaml-val">networking.k8s.io/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Ingress</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-val">path-based-ingress</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">ingressClassName:</span> <span class="yaml-val">nginx</span>
+  <span class="yaml-key">rules:</span>
+    - <span class="yaml-key">host:</span> <span class="yaml-val">example.com</span>
+      <span class="yaml-key">http:</span>
+        <span class="yaml-key">paths:</span>
+          - <span class="yaml-key">path:</span> <span class="yaml-val">/shop</span>
+            <span class="yaml-key">pathType:</span> <span class="yaml-val">Prefix</span>
+            <span class="yaml-key">backend:</span>
+              <span class="yaml-key">service:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">shop-svc</span>, <span class="yaml-key">port:</span> { <span class="yaml-key">number:</span> <span class="yaml-val">80</span> } }
+          - <span class="yaml-key">path:</span> <span class="yaml-val">/blog</span>
+            <span class="yaml-key">pathType:</span> <span class="yaml-val">Prefix</span>
+            <span class="yaml-key">backend:</span>
+              <span class="yaml-key">service:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">blog-svc</span>, <span class="yaml-key">port:</span> { <span class="yaml-key">number:</span> <span class="yaml-val">80</span> } }</code></pre>
+
+  <table style="margin-top:18px">
+    <tr><th style="width:150px"><code>pathType</code></th><th>Matches</th></tr>
+    <tr><td><code>Prefix</code></td><td><code>/shop</code> also matches <code>/shop/cart</code> (matched by path segments).</td></tr>
+    <tr><td><code>Exact</code></td><td>Only exactly <code>/shop</code>.</td></tr>
+  </table>
+  <div class="keypoint">
+    The app behind <code>/shop</code> receives the request with the <code>/shop</code> prefix still in the URL.
+    If the app does not expect it, you need a <span class="highlight">rewrite</span> rule (controller-specific, for example an NGINX annotation).
+  </div>
+  <div class="footer">Kubernetes Concepts · Ingress · 3 / 5</div>
+</div>
+
+<!-- SLIDE 4 -->
+<div class="slide">
+  <h1>Host-Based Routing</h1>
+  <p class="subtitle">Each host name goes to its own Service</p>
+
+<pre><code><span class="yaml-key">apiVersion:</span> <span class="yaml-val">networking.k8s.io/v1</span>
+<span class="yaml-key">kind:</span> <span class="yaml-val">Ingress</span>
+<span class="yaml-key">metadata:</span>
+  <span class="yaml-key">name:</span> <span class="yaml-val">host-based-ingress</span>
+<span class="yaml-key">spec:</span>
+  <span class="yaml-key">ingressClassName:</span> <span class="yaml-val">nginx</span>
+  <span class="yaml-key">rules:</span>
+    - <span class="yaml-key">host:</span> <span class="yaml-val">shop.example.com</span>
+      <span class="yaml-key">http:</span>
+        <span class="yaml-key">paths:</span>
+          - { <span class="yaml-key">path:</span> <span class="yaml-val">/</span>, <span class="yaml-key">pathType:</span> <span class="yaml-val">Prefix</span>, <span class="yaml-key">backend:</span> { <span class="yaml-key">service:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">shop-svc</span>, <span class="yaml-key">port:</span> { <span class="yaml-key">number:</span> <span class="yaml-val">80</span> } } } }
+    - <span class="yaml-key">host:</span> <span class="yaml-val">blog.example.com</span>
+      <span class="yaml-key">http:</span>
+        <span class="yaml-key">paths:</span>
+          - { <span class="yaml-key">path:</span> <span class="yaml-val">/</span>, <span class="yaml-key">pathType:</span> <span class="yaml-val">Prefix</span>, <span class="yaml-key">backend:</span> { <span class="yaml-key">service:</span> { <span class="yaml-key">name:</span> <span class="yaml-val">blog-svc</span>, <span class="yaml-key">port:</span> { <span class="yaml-key">number:</span> <span class="yaml-val">80</span> } } } }</code></pre>
+
+  <h2 style="color:#a6e3a1">Test it without DNS</h2>
+<pre><code>curl -H "Host: shop.example.com" http://&lt;ingress-ip&gt;/
+curl -H "Host: blog.example.com" http://&lt;ingress-ip&gt;/</code></pre>
+
+  <div class="keypoint">
+    Both host names must point (in DNS) to the <span class="highlight">same Ingress Controller IP</span>.
+    The controller then reads the <code>Host</code> header to decide which Service gets the request.
+    You can also combine both types: a host <span class="highlight">and</span> paths under it.
+  </div>
+  <div class="footer">Kubernetes Concepts · Ingress · 4 / 5</div>
+</div>
+
+<!-- SLIDE 5 -->
+<div class="slide">
+  <h1>Path-Based vs Host-Based: Which One?</h1>
+  <p class="subtitle">Summary, and things to check when it does not work</p>
+
+  <div class="cols">
+    <div class="card c-in">
+      <h2>Choose path-based when</h2>
+      <ul>
+        <li>All services share <span class="highlight">one domain</span> (a site with <code>/shop</code>, <code>/blog</code>, <code>/api</code>).</li>
+        <li>You want only <span class="highlight">one DNS name and one certificate</span>.</li>
+      </ul>
+    </div>
+    <div class="card c-deny">
+      <h2>Choose host-based when</h2>
+      <ul>
+        <li>Apps or teams should be <span class="highlight">fully separate</span> (<code>shop.</code>, <code>blog.</code>).</li>
+        <li>Apps cannot work under a URL prefix (no rewrite needed).</li>
+      </ul>
+    </div>
+  </div>
+
+  <table style="margin-top:22px">
+    <tr><th style="width:250px">Problem</th><th>Check</th></tr>
+    <tr><td>Rules have no effect</td><td>Is an <span class="highlight">Ingress Controller</span> installed, and does <code>ingressClassName</code> match it?</td></tr>
+    <tr><td>404 from the controller</td><td>Does the host / path match exactly? Run <code>kubectl describe ingress &lt;name&gt;</code>.</td></tr>
+    <tr><td>503 / no backend</td><td>Does the Service exist and have ready endpoints? (<span class="highlight">Readiness probes</span> matter here.) Check <code>kubectl get endpoints</code>.</td></tr>
+    <tr><td>App breaks under <code>/shop</code></td><td>The prefix is not stripped. Add a rewrite rule or use host-based routing.</td></tr>
+  </table>
+
+<pre><code>kubectl get ingress
+kubectl describe ingress path-based-ingress</code></pre>
+  <div class="footer">Kubernetes Concepts · Ingress · 5 / 5</div>
+</div>
+
+</body>
+</html>
